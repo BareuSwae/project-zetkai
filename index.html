@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&family=Rubik:ital,wght@1,700;1,800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <style>
-/* 플레이어용: 시작 로고 → 타이틀(BGM) → 곡 선택(난이도) → 로딩(만화+TIP) → 플레이 → 결과 / 갤러리 / 업적 / 스카우트 */
+/* 플레이어용: 시작 로고 → 타이틀(BGM) → 곡 선택(레벨) → 로딩(만화+TIP) → 플레이 → 결과 / 갤러리 / 업적 / 스카우트 */
 .skt{display:inline-block;background:var(--mi);color:#fff;padding:4px 22px 6px;transform:skewX(-12deg);font:24px var(--disp);box-shadow:4px 4px 0 var(--co)}
 .skt span{display:inline-block;transform:skewX(12deg)}
 .tbtn{border-radius:4px 14px 4px 14px;background:var(--bg2);border:2px solid var(--line);font-weight:700;min-height:44px}
@@ -73,6 +73,7 @@
 .slist h3{margin:0;font:19px/1.2 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slist p{margin:0;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slist .rk{font:italic 800 22px var(--num);color:var(--mi);text-align:center;min-width:26px;display:flex;align-items:center;gap:8px}
+.slist .lvrow{margin-top:4px;font-size:12px;line-height:1}.slv{margin:4px 0 2px}
 .slist .fcm{font:italic 800 11px/1 var(--num);letter-spacing:.04em;padding:4px 7px;border-radius:99px;background:linear-gradient(90deg,#18d8e0,#9ff3d0);color:#05262b;white-space:nowrap}.slist .fcm.ap{background:linear-gradient(90deg,#18d8e0,#ffd43b,#ffb3e0)}
 .empty{color:var(--mut);padding:30px;text-align:center}
 @media(max-width:760px){.sbody{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:12px}.sdet{display:grid;grid-template-columns:96px minmax(0,1fr);text-align:left;gap:8px 14px;align-items:center}.jk{width:96px;font-size:36px;box-shadow:6px 6px 0 var(--co);border-width:3px;grid-row:span 2}.sdet h1{font-size:24px}.sdet .art{margin:0}.diffs,.best,.go,.teamon{grid-column:1/-1}.diffs{justify-content:stretch}.diffs button{flex:1;min-width:0}.go{width:100%;min-width:0}.best{justify-content:flex-start}}
@@ -99,6 +100,21 @@
 @media(max-width:600px){#load{--lw:100%}.lbar{grid-template-columns:auto minmax(0,1fr)}.lst{grid-column:1/-1;text-align:center}.frame .nav{width:36px;height:50px}}
 /* gallery */
 #gal,#ach{flex-direction:column}
+/* achievements screen: big standing character on the left quarter, achievements on the right */
+.abody{flex:1;min-height:0;display:grid;grid-template-columns:25% 1fr}
+.amain{min-width:0;min-height:0;display:flex;flex-direction:column}
+.amain .atabs,.amain .alist{max-width:980px}
+.achar{position:relative;min-height:0;transition:transform .7s cubic-bezier(.3,.1,.3,1);pointer-events:none}
+.achar img{position:absolute;left:0;right:0;bottom:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;pointer-events:none;user-select:none;-webkit-user-drag:none;transform-origin:50% 100%}
+.achar .hit{position:absolute;left:0;right:0;bottom:0;cursor:pointer;pointer-events:auto}
+.achar img.poke{animation:acpoke .28s ease-out}
+@keyframes acpoke{35%{transform:scale(1.04,.95)}70%{transform:scale(.98,1.03)}}
+.achar.gone{transform:translateY(calc(100% + 20px))}
+.achar.peek{transform:translateY(var(--peek,78%));transition-duration:1.6s}
+.acbub{position:absolute;left:50%;top:var(--bt,10px);z-index:2;transform:translate(-50%,-100%) scale(.85);max-width:min(92%,340px);width:max-content;background:#fff;color:#1b2228;border-radius:16px;padding:10px 16px;font:600 15px/1.5 var(--body);box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;text-align:center;white-space:pre-wrap}
+.acbub::after{content:"";position:absolute;left:50%;top:100%;margin-left:-8px;border:8px solid transparent;border-top-color:#fff}
+.acbub.on{opacity:1;transform:translate(-50%,-100%) scale(1)}
+@media(max-width:700px){.abody{grid-template-columns:30% 1fr}.acbub{font-size:13px;padding:8px 12px}}
 .ggrid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px;padding:6px 16px 30px;max-width:1240px;width:100%;margin:0 auto;align-content:start}
 .gcard{position:relative;background:var(--bg2);border:2px solid var(--line);border-radius:4px 16px 4px 16px;padding:8px;cursor:pointer;text-align:left;display:grid;gap:6px;min-height:0}
 .gcard:hover{border-color:var(--mi)}
@@ -263,8 +279,13 @@
 
 <section id="ach" class="screen stripes">
   <header class="shead"><button class="tbtn" id="aBack">‹ 돌아가기</button><h2 class="skt" style="margin:0"><span>업적</span></h2><span class="sp"></span><span class="sub" id="aCount"></span></header>
+  <div class="abody">
+   <div class="achar" id="achar"><div class="acbub" id="acBub"></div><img id="acImg" alt="" draggable="false"></div>
+   <div class="amain">
   <div class="atabs" id="atabs"><button data-at="gen" class="on">일반 업적 <small></small></button><button data-at="song">곡 업적 <small></small></button></div>
   <div class="alist" id="alist"></div>
+   </div>
+  </div>
 </section>
 <div class="achpop" id="achPop"></div>
 
@@ -328,7 +349,7 @@ const rel=(p,base)=>p?(/^(data:|https?:|blob:)/.test(p)?p:base+p):null;
 async function loadFolder(){await loadScript('songs/songs.js');
  GAMECFG=Object.assign({},window.BEAT_GAME||{});const sys=GAMECFG;
  GAMECFG.splashItems=(sys.splash&&sys.splash.items||[]).map(it=>({src:rel(it.src,'songs/'),snd:rel(it.snd,'songs/'),ms:+it.ms||2000}));GAMECFG.splashBg=sys.splash&&sys.splash.bg||'#ffffff';
- GAMECFG.titleBgSrc=rel(sys.titleBg,'songs/');GAMECFG.titleBgmSrc=rel(sys.titleBgm,'songs/');GAMECFG.bannerSrc=rel(sys.banner,'songs/');GAMECFG.touchImgSrc=rel(sys.touchImg,'songs/');GAMECFG.clearImgSrc=rel(sys.clearImg,'songs/');GAMECFG.ach=sys.ach||{};GAMECFG.colors=sys.colors||null;GAMECFG.stageImgSrc=rel(sys.stageImg,'songs/');GAMECFG.achImgSrc=rel(sys.achImg,'songs/');GAMECFG.glassesSrc=rel(sys.glassesImg,'songs/');GAMECFG.scoutBtnSrc=rel(sys.scoutBtn,'songs/');
+ GAMECFG.titleBgSrc=rel(sys.titleBg,'songs/');GAMECFG.titleBgmSrc=rel(sys.titleBgm,'songs/');GAMECFG.bannerSrc=rel(sys.banner,'songs/');GAMECFG.touchImgSrc=rel(sys.touchImg,'songs/');GAMECFG.clearImgSrc=rel(sys.clearImg,'songs/');GAMECFG.ach=sys.ach||{};GAMECFG.colors=sys.colors||null;GAMECFG.stageImgSrc=rel(sys.stageImg,'songs/');GAMECFG.achImgSrc=rel(sys.achImg,'songs/');GAMECFG.achCharSrc=rel(sys.achCharImg,'songs/');GAMECFG.lvImg={g:rel(sys.lvImgG,'songs/'),y:rel(sys.lvImgY,'songs/'),r:rel(sys.lvImgR,'songs/')};GAMECFG.achCharFaces=(sys.achCharFaces||[]).map(f=>({name:f.name,img:rel(f.img,'songs/')}));GAMECFG.glassesSrc=rel(sys.glassesImg,'songs/');GAMECFG.scoutBtnSrc=rel(sys.scoutBtn,'songs/');
  COMICS=(window.BEAT_COMICS||[]).filter(c=>c&&c.pages&&c.pages.length).map(c=>({id:c.id,title:c.title||'',desc:c.desc||'',pages:c.pages.map(p=>rel(p,'songs/'))}));
  GAMECFG.soundSrc={};for(const k in (sys.sounds||{})){const v=rel(sys.sounds[k],'songs/');if(v)GAMECFG.soundSrc[k]=v}GAMECFG.soundVol=sys.soundVol||{};
  {const rc=sys.resultChar||{};GAMECFG.resultChar={};for(const k of 'SABCD'){const v=rc[k];if(v)GAMECFG.resultChar[k]=rel(v,'songs/')}}
@@ -340,7 +361,7 @@ async function loadDev(){const db=await new Promise((res,rej)=>{const r=indexedD
  const all=n=>db.objectStoreNames.contains(n)?new Promise(res=>{const q=db.transaction(n,'readonly').objectStore(n).getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])}):Promise.resolve([]);
  const[songs,comics,roster,system]=await Promise.all([all('songs'),all('comics'),all('roster'),all('system')]);
  const g=LS.get('bs_dev_game',{}),sys=system.find(x=>x.id==='sys')||{};const url=b=>b?URL.createObjectURL(b):null;
- GAMECFG=Object.assign({title:'프로젝트 젯카이'},g,{splashItems:(sys.splash||[]).map(it=>({src:it.img,snd:url(it.snd),ms:+it.ms||2000})),splashBg:sys.splashBg||'#ffffff',titleBgSrc:sys.titleBg||null,titleBgmSrc:url(sys.bgm),bannerSrc:sys.banner||null,touchImgSrc:sys.touchImg||null,clearImgSrc:sys.clearImg||null,ach:sys.ach||{},colors:sys.colors||null,stageImgSrc:sys.stageImg||null,achImgSrc:sys.achImg||null,glassesSrc:sys.glassesImg||null,scoutBtnSrc:sys.scoutBtn||null,startTickets:sys.startTickets??3});
+ GAMECFG=Object.assign({title:'프로젝트 젯카이'},g,{splashItems:(sys.splash||[]).map(it=>({src:it.img,snd:url(it.snd),ms:+it.ms||2000})),splashBg:sys.splashBg||'#ffffff',titleBgSrc:sys.titleBg||null,titleBgmSrc:url(sys.bgm),bannerSrc:sys.banner||null,touchImgSrc:sys.touchImg||null,clearImgSrc:sys.clearImg||null,ach:sys.ach||{},colors:sys.colors||null,stageImgSrc:sys.stageImg||null,achImgSrc:sys.achImg||null,achCharSrc:sys.achCharImg||null,lvImg:{g:sys.lvImgG||null,y:sys.lvImgY||null,r:sys.lvImgR||null},achCharLines:sys.achCharLines||null,achCharFaces:sys.achCharFaces||[],glassesSrc:sys.glassesImg||null,scoutBtnSrc:sys.scoutBtn||null,startTickets:sys.startTickets??3});
  COMICS=comics.filter(c=>c.include!==false&&c.pages&&c.pages.length).sort((a,b)=>(a.order||0)-(b.order||0)).map(c=>({id:c.id,title:c.title||'',desc:c.desc||'',pages:c.pages}));
  GAMECFG.resultChar=Object.assign({},sys.resultImg||{});GAMECFG.soundSrc={};for(const k in (sys.sounds||{})){const v=sys.sounds[k];if(v&&v.f)GAMECFG.soundSrc[k]=v.f}GAMECFG.soundVol=sys.soundVol||{};
  ROSTER=roster.filter(c=>c.include!==false).sort((a,b)=>(a.order||0)-(b.order||0));
@@ -350,7 +371,7 @@ async function boot(){
  let ok=false;if(DEV){try{ok=await loadDev()}catch(e){}if(ok){$('#devTag').hidden=false;$('#gaDev').hidden=false}else BS.toast('도구에 저장된 곡이 없어서 songs 폴더를 불러왔습니다')}
  if(!ok){try{await loadFolder()}catch(e){$('#tPress').innerHTML='songs 폴더를 찾을 수 없습니다<em>개발자 도구로 빌드한 songs 폴더를 이 파일 옆에 두십시오.</em>';return}}
 if(GAMECFG.title){$('#tLogo').textContent=GAMECFG.title;document.title=GAMECFG.title}$('#tSub').textContent=GAMECFG.subtitle||'';
- setTitleBg();BS.setColors(GAMECFG.colors);BS.setGlassesImage(GAMECFG.glassesSrc||null);BS.setStageImage(GAMECFG.stageImgSrc||null);if(GAMECFG.scoutBtnSrc){const sb=$('#sGa');sb.classList.add('img');const im=document.createElement('img');im.className='sbimg';im.alt='스카우트';im.src=GAMECFG.scoutBtnSrc;sb.prepend(im)}BS.setTouchImage(GAMECFG.touchImgSrc||null);
+ setTitleBg();BS.setColors(GAMECFG.colors);BS.setLevelImages(GAMECFG.lvImg);BS.setGlassesImage(GAMECFG.glassesSrc||null);BS.setStageImage(GAMECFG.stageImgSrc||null);if(GAMECFG.scoutBtnSrc){const sb=$('#sGa');sb.classList.add('img');const im=document.createElement('img');im.className='sbimg';im.alt='스카우트';im.src=GAMECFG.scoutBtnSrc;sb.prepend(im)}BS.setTouchImage(GAMECFG.touchImgSrc||null);
  if(GAMECFG.titleBgmSrc)bgm.src=GAMECFG.titleBgmSrc;
  BS.AU.setCustom(GAMECFG.soundSrc||{});BS.AU.vol=Object.assign({},GAMECFG.soundVol||{});
  if(GAMECFG.bannerSrc){const b=$('#gaBanner');b.classList.add('img');b.style.backgroundImage=`url("${GAMECFG.bannerSrc}")`}
@@ -380,18 +401,17 @@ BS.settingsExtra={html:'<button class="ghost danger" id="sWipe">플레이 데이
 /* ---------- select ---------- */
 const best=(s,d)=>LS.get(BS.bestKey(s.id,d),null);
 const has=(s,d)=>s.charts[d]&&s.charts[d].notes.length>0;
-function pickDiff(s){if(has(s,diff))return diff;const f=BS.DIFFS.find(d=>has(s,d.k));return f?f.k:diff}
-function renderList(){$('#slist').innerHTML=SONGS.length?SONGS.map((s,i)=>{const b=best(s,pickDiff(s));return`<li data-i="${i}" class="${i===idx?'on':''}" tabindex="0"><div class="cv" style="${s.coverSrc?`background-image:url('${s.coverSrc}')`:''}">${s.coverSrc?'':esc((s.title||'?')[0])}</div><div style="min-width:0"><h3>${esc(s.title)}</h3><p>${esc(s.artist||'')}</p></div><span class="rk">${b&&(b.ap||b.fc)?`<i class="fcm${b.ap?' ap':''}">${b.ap?'ALL PERFECT':'FULL COMBO'}</i>`:''}${b?b.rank:''}</span></li>`}).join(''):'<li class="empty">아직 곡이 없습니다</li>'}
+function pickDiff(s){return'hard'}
+function renderList(){$('#slist').innerHTML=SONGS.length?SONGS.map((s,i)=>{const b=best(s,pickDiff(s));return`<li data-i="${i}" class="${i===idx?'on':''}" tabindex="0"><div class="cv" style="${s.coverSrc?`background-image:url('${s.coverSrc}')`:''}">${s.coverSrc?'':esc((s.title||'?')[0])}</div><div style="min-width:0"><h3>${esc(s.title)}</h3><p>${esc(s.artist||'')}</p><div class="lvrow">${has(s,'hard')?BS.lvHTML(s.charts.hard.level):''}</div></div><span class="rk">${b&&(b.ap||b.fc)?`<i class="fcm${b.ap?' ap':''}">${b.ap?'ALL PERFECT':'FULL COMBO'}</i>`:''}${b?b.rank:''}</span></li>`}).join(''):'<li class="empty">아직 곡이 없습니다</li>'}
 $('#slist').addEventListener('click',e=>{const li=e.target.closest('[data-i]');if(!li)return;const i=+li.dataset.i;if(i===idx)start();else select(i)});
 function select(i,scroll){idx=i;const s=SONGS[i];if(!s)return;$$('#slist li').forEach(li=>li.classList.toggle('on',+li.dataset.i===i));if(scroll)$(`#slist li[data-i="${i}"]`)?.scrollIntoView({block:'nearest'});
  const d=pickDiff(s),b=best(s,d),ch=s.charts[d],cnt=ch.notes.length+ch.notes.filter(n=>n.e!=null).length,lc=liveChars();
  $('#sdet').innerHTML=`<div class="jk" style="${s.coverSrc?`background-image:url('${s.coverSrc}')`:''}">${s.coverSrc?'':esc((s.title||'?')[0])}</div>
  <div><h1>${esc(s.title)}</h1><p class="art">${s.artist?esc(s.artist)+' · ':''}<span id="sDur">${s._dur?fmtDur(s._dur):'—:—'}</span></p></div>
- <div class="diffs">${BS.DIFFS.map(x=>`<button data-d="${x.k}" style="--dc:${x.c};--dt:${x.t}" class="${x.k===d?'on':''}" ${has(s,x.k)?'':'disabled'}><span>${x.n}</span><b>${has(s,x.k)?s.charts[x.k].level:'—'}</b></button>`).join('')}</div>
+ <div class="slv">${has(s,d)?BS.lvHTML(ch.level,true):'<span class="sub">아직 채보가 없습니다</span>'}</div>
  <div class="best">${b?`<span>BEST <b>${b.score.toLocaleString('en-US')}</b></span><span>RANK <b>${b.rank}</b></span>${b.ap?'<span class="badge c">ALL PERFECT</span>':b.fc?'<span class="badge c">FULL COMBO</span>':''}`:'<span>아직 기록이 없습니다</span>'}</div>
  ${lc?`<span class="teamon">라이브 멤버로 출연: ${esc(lc.map(c=>c.name).join(', '))}</span>`:''}
  <button class="go" id="goBtn">LIVE START</button>`;
- $$('#sdet [data-d]').forEach(b=>b.onclick=()=>{diff=b.dataset.d;LS.set('bs_diff',diff);BS.AU.play('tick',.4);select(idx);renderList()});
  $('#goBtn').onclick=start;setSelBg(s.coverSrc);durOf(s,d=>{const e=$('#sDur');if(e&&SONGS[idx]===s)e.textContent=fmtDur(d)});if(scr==='sel'&&pvId!==s.id)playPrev(s)}
 addEventListener('keydown',e=>{if(BS.G.active||BS.modalOpen())return;
  if($('#rev').classList.contains('on')){if(e.code==='Escape')$('#rvSkip').click();else if(e.code==='Enter'||e.code==='Space'){e.preventDefault();if($('#rvSum').classList.contains('on'))$('#rvOk').click();else $('#rev').click()}return}
@@ -402,7 +422,6 @@ addEventListener('keydown',e=>{if(BS.G.active||BS.modalOpen())return;
  if(scr==='gal'){if(e.code==='Escape')$('#gBack').click();return}
  if(scr==='gacha'){if(e.code==='Escape')$('#gaBack').click();return}
  if(scr==='sel'){const s=SONGS[idx];if(e.code==='ArrowDown'){e.preventDefault();select(Math.min(SONGS.length-1,idx+1),true)}else if(e.code==='ArrowUp'){e.preventDefault();select(Math.max(0,idx-1),true)}
-  else if((e.code==='ArrowRight'||e.code==='ArrowLeft')&&s){const ks=BS.DIFFS.map(d=>d.k).filter(k=>has(s,k));const c=ks.indexOf(pickDiff(s));const n=ks[c+(e.code==='ArrowRight'?1:-1)];if(n){diff=n;LS.set('bs_diff',diff);select(idx)}}
   else if(e.code==='Enter'){e.preventDefault();start()}else if(e.code==='Escape')show('title')}});
 let pvTimer=0,pvId=null;
 /* YouTube preview: a hidden second player dressed up like a media element so the fades work the same */
@@ -428,7 +447,7 @@ function setSelBg(src){if(src===sbgSrc)return;sbgSrc=src;const b=$('#sbg');b.cla
 const L={ready:false,comic:null,pg:0,song:null};
 function start(){const s=SONGS[idx];if(!s)return;const d=pickDiff(s);if(!has(s,d)){BS.toast('이 곡은 아직 채보가 없습니다');return}BS.AU.init();stopPrev();
  const run=Object.assign({},s,{diff:d,level:s.charts[d].level,notes:s.charts[d].notes});const lc=liveChars();if(lc)run.chars=lc;L.song=run;L.ready=false;L.pg=0;
- show('load');const di=BS.diffInfo(d);$('#lDiff').style.setProperty('--dc',di.c);$('#lDiff').style.setProperty('--dt',di.t);$('#lDiff').innerHTML=`${di.n} <b>${run.level}</b>`;$('#lTitle').textContent=s.title;
+ show('load');$('#lDiff').classList.add('lvpill');$('#lDiff').innerHTML=BS.lvHTML(run.level);$('#lTitle').textContent=s.title;
  const jk=$('#lJk');jk.style.backgroundImage=s.coverSrc?`url("${s.coverSrc}")`:'';jk.textContent=s.coverSrc?'':(s.title||'?')[0];
  const st=$('#lSt');st.className='lst';st.innerHTML='NOW LOADING<div class="bar"><i id="lBar"></i></div>';
  L.comic=COMICS.length?pick(COMICS):null;$('#lTip').textContent=L.comic&&L.comic.desc||'';$('#lTipBox').hidden=!(L.comic&&L.comic.desc);
@@ -472,7 +491,7 @@ $('#ggrid').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if
 const stats=()=>LS.get(K+'stats',{});
 const achGot=()=>LS.get(K+'ach',{});
 function achList(){const cfg=GAMECFG.ach||{},out=[];
- for(const s of SONGS){const h=BS.hardest(s);if(!h||s.achOff)continue;const dn=BS.diffInfo(h).n;out.push({id:'song_'+s.id,name:s.achName||`${s.title} 정복`,desc:s.achDesc||`${s.title}을(를) ${dn} 난이도에서 풀 콤보로 클리어했습니다`,song:s,hard:h})}
+ for(const s of SONGS){const h=BS.hardest(s);if(!h||s.achOff)continue;const dn='';out.push({id:'song_'+s.id,name:s.achName||`${s.title} 정복`,desc:s.achDesc||`${s.title}을(를) 풀 콤보로 클리어했습니다`,song:s,hard:h})}
  for(const[k,n,d]of BS.ACH_DEF){const c=cfg[k]||{};if(c.off)continue;if((k==='allChars'||k==='firstScout'||k==='fullTeam')&&!ROSTER.length)continue;if(k==='allComics'&&!COMICS.length)continue;out.push({id:k,name:c.name||n,desc:c.desc||d,hidden:!!c.hidden})}
  return out}
 function achMet(a,ev){const st=stats(),r=ev&&ev.r;
@@ -496,7 +515,35 @@ function popNext(){if(popOn||!popQ.length)return;if(document.querySelector('#bs-
  el.innerHTML=`${stampHTML()}<div><small>ACHIEVEMENT UNLOCKED</small><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div>`;BS.AU.play('achieve',.8);requestAnimationFrame(()=>el.classList.add('on'));
  setTimeout(()=>{el.classList.remove('on');setTimeout(()=>{popOn=false;popNext()},500)},2600)}
 let achFrom='title';
-function openAch(from){achFrom=from;stopPrev();show('ach');renderAch()}
+function openAch(from){achFrom=from;stopPrev();show('ach');renderAch();acSetup();acGreet()}
+// a random greeting line each time the achievements screen is opened
+function acGreet(){if(AC.state!=='up'||AC.busy)return;const L=acLines('enter');if(!L.length)return;const line=L[Math.floor(Math.random()*L.length)];setTimeout(()=>{if(scr==='ach'&&AC.state==='up'&&!AC.busy)acSay([line])},650)}
+/* touchable character on the achievements screen: lines play one by one on their own; 10/50/100 touches unlock other lines;
+   after the 100-touch lines it ducks below the screen and peeks back out 20s later */
+const AC={n:0,run:0,busy:false,state:'up',peekT:0,ready:false};
+function acLines(k){const L=GAMECFG.achCharLines||{},v=L[k];const a=(Array.isArray(v)?v:typeof v==='string'?v.split('\n'):[]).map(x=>String(x).trim()).filter(Boolean);return a.length?a:BS.ACHCHAR_DEF[k]}
+function acSetup(){if(!AC.ready){AC.ready=true;const im=$('#acImg'),hit=document.createElement('div');hit.className='hit';$('#achar').appendChild(hit);hit.addEventListener('click',acTap);
+  im.addEventListener('load',acLayout);addEventListener('resize',acLayout);AC.base=GAMECFG.achCharSrc||BS.defChar(2,'combo');im.src=AC.base;
+  AC.faces={};for(const f of (GAMECFG.achCharFaces||[]))if(f&&f.name&&f.img){AC.faces[f.name]=f.img;new Image().src=f.img}}requestAnimationFrame(acLayout)}
+// where the picture is actually drawn inside the left column (object-fit: contain, bottom aligned)
+function acLayout(){const el=$('#achar'),im=$('#acImg'),hit=el.querySelector('.hit');if(!im.naturalWidth||!el.clientHeight)return;const W=el.clientWidth,H=el.clientHeight,ar=im.naturalHeight/im.naturalWidth;
+ const dh=Math.min(H,W*ar),dw=dh/ar,top=H-dh;hit.style.top=top+'px';hit.style.left=(W-dw)/2+'px';hit.style.right=(W-dw)/2+'px';
+ el.style.setProperty('--bt',Math.max(70,top+dh*.06)+'px');el.style.setProperty('--peek',Math.round(dh*.78)+'px')}
+function acBub(t){const b=$('#acBub');if(t==null){b.classList.remove('on');return}b.textContent=t;b.classList.remove('on');void b.offsetWidth;b.classList.add('on')}
+function acSay(lines,after){const tok=++AC.run;AC.busy=true;let i=0;
+ const step=()=>{if(tok!==AC.run)return;if(i>=lines.length){AC.busy=false;setTimeout(()=>{if(tok===AC.run&&!AC.busy){acBub(null);acFace(null)}},1800);if(after)after();return}
+  let t=lines[i++];const m=/^\s*\[([^\]]+)\]\s*(.*)$/.exec(t);let face=null;if(m){face=AC.faces[m[1].trim()]||null;t=m[2]}acFace(face);if(t)acBub(t);BS.AU.play('pop',.3);setTimeout(step,1500+t.length*75)};step()}
+// swap the standing picture for this line's expression (null = back to the base picture)
+function acFace(src){const im=$('#acImg'),want=src||AC.base;if(want&&im.getAttribute('src')!==want)im.src=want}
+function acTap(){const el=$('#achar'),im=$('#acImg');acLayout();
+ if(AC.state==='leaving'||AC.state==='gone')return;
+ im.classList.remove('poke');void im.offsetWidth;im.classList.add('poke');
+ if(AC.state==='peek'){AC.state='up';el.classList.remove('peek');AC.n=0;acSay(acLines('tap'));return}
+ AC.n++;
+ if(AC.n===100){AC.state='leaving';acSay(acLines('t100'),()=>{acBub(null);AC.state='gone';el.classList.add('gone');clearTimeout(AC.peekT);AC.peekT=setTimeout(()=>{if(AC.state==='gone'){AC.state='peek';el.classList.remove('gone');el.classList.add('peek')}},20000)});return}
+ if(AC.n===50){acSay(acLines('t50'));return}
+ if(AC.n===10){acSay(acLines('t10'));return}
+ if(!AC.busy)acSay(acLines('tap'))}
 let achTab='gen';
 $('#atabs').addEventListener('click',e=>{const b=e.target.closest('[data-at]');if(!b)return;achTab=b.dataset.at;renderAch()});
 function renderAch(){const got=achGot(),ALL=achList(),n=ALL.filter(a=>got[a.id]).length;$('#aCount').textContent=`${n} / ${ALL.length} 달성`;

@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&family=Rubik:ital,wght@1,700;1,800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <style>
-/* 개발자 도구: 수록곡·로딩 만화 관리 → 곡 편집(정보·난이도별 채보·캐릭터) → 테스트 → 빌드 */
+/* 개발자 도구: 수록곡·로딩 만화 관리 → 곡 편집(정보·채보·캐릭터) → 테스트 → 빌드 */
 #home{flex-direction:column;overflow:auto}
 .th{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px max(4vw,16px);border-bottom:1px solid var(--line);background:var(--bg2);position:sticky;top:0;z-index:2}
 .brand{flex:1;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -149,7 +149,7 @@ input[type=color]{width:44px;height:36px;padding:2px;border:1px solid var(--line
       <h3>곡을 게임에 넣는 순서</h3>
       <ol>
         <li><b>새 곡 추가</b> → 영상(뮤직비디오)이나 음악 파일, BPM, 첫 박 위치를 넣습니다.</li>
-        <li>위쪽 <b>EASY / NORMAL / HARD</b>를 바꿔 가며 난이도별로 노트를 찍고 레벨을 정합니다. 비워 둔 난이도는 게임에서 잠깁니다.</li>
+        <li>곡마다 채보는 하나입니다. 위쪽 <b>Lv</b> 칸에서 레벨(1~15)을 정합니다. 노트가 없는 곡은 게임에서 잠깁니다.</li>
         <li><b>캐릭터</b> 탭에서 무대 위 캐릭터 1~5명과 표정 3종을 넣습니다.</li>
         <li><b>로딩 만화</b>(1280×1024 권장)를 추가하면 곡 시작 전 로딩 화면에 랜덤으로 나오고, 게임의 '갤러리'에 모입니다. 만화마다 설명(로딩 화면 아래 TIP 칸)을 함께 씁니다.</li>
         <li><b>게임 설정 · 대사</b>에서 게임 제목과 랭크별 캐릭터 대사를 바꿉니다.</li>
@@ -167,7 +167,7 @@ input[type=color]{width:44px;height:36px;padding:2px;border:1px solid var(--line
    ├─ chars/      ← 스카우트 캐릭터
    ├─ system/     ← 시작 로고·타이틀·BGM
    └─ 폴더이름/
-      ├─ chart.js ← 난이도별 채보·설정
+      ├─ chart.js ← 채보·설정
       ├─ media.mp4, cover.png
       └─ c1_idle.png …</pre>
       <p class="sub">작업 내용은 이 브라우저에 영상까지 저장됩니다. 다른 컴퓨터로 옮기거나 백업할 땐 빌드한 zip을 '불러오기' 하면 그대로 복원됩니다.</p>
@@ -181,7 +181,7 @@ input[type=color]{width:44px;height:36px;padding:2px;border:1px solid var(--line
   <header class="ehead">
     <button id="eBack" class="ghost">‹ 목록</button>
     <h1 id="eTitle"></h1>
-    <div class="dsel"><div class="seg" id="eDiff"></div><label>Lv<input type="number" id="eLv" min="1" max="99"></label></div>
+    <div class="dsel"><div class="seg" id="eDiff" hidden></div><label>Lv<input type="number" id="eLv" min="1" max="15"></label><span class="lvprev" id="eLvMk"></span></div>
     <button id="foldBtn" class="ghost">패널 접기</button>
     <button id="eTest0">처음부터 테스트</button>
     <button id="eTest">여기서 테스트</button>
@@ -262,7 +262,7 @@ function slugFor(s){const want=(s.slugIn||'').trim();if(want)return want;const b
 function newSong(){return Object.assign(BS.normSong({}),{id:uid(),slug:'',slugIn:'',media:null,mediaName:'',mediaType:'',cover:null,bg:null,include:true,order:Date.now(),updated:Date.now()})}
 const urlCache=new WeakMap();
 const blobURL=b=>{if(!b)return null;let u=urlCache.get(b);if(!u){u=URL.createObjectURL(b);urlCache.set(b,u)}return u};
-const firstDiff=s=>s.charts.normal.notes.length?'normal':DK.find(k=>s.charts[k].notes.length)||'normal';
+const firstDiff=s=>'hard';
 function ytWarn(){const m=BS.modal(`<h3>유튜브 사용 안내</h3><p style="line-height:1.7;margin:4px 0 0">해당 기능을 사용 시 유튜브 광고가 나올 수 있으니, 곡의 채보 작성을 위한 참고 기능으로 사용하는것을 권장합니다. 웬만하면 영상 파일을 선택하여 사용하는 것을 권장합니다.</p><div class="mbtns"><button class="pri" id="ytWOk">확인</button></div>`);$('#ytWOk').onclick=BS.closeModal}
 const useYt=s=>s.src==='yt'&&!!BS.ytId(s.yt);
 const mediaOf=s=>useYt(s)?BS.ytSrc(BS.ytId(s.yt),s.ytOff):s.media?blobURL(s.media):null;
@@ -288,8 +288,8 @@ async function renderHome(){LIB=(await DB.all()).map(fixSong).sort((a,b)=>(a.ord
  $('#songList').innerHTML=LIB.length?LIB.map((s,i)=>`<div class="srow ${s.include===false?'off':''}" data-id="${esc(s.id)}">
   <div class="ord"><button data-a="up" ${i?'':'disabled'} aria-label="위로">▲</button><button data-a="down" ${i<LIB.length-1?'':'disabled'} aria-label="아래로">▼</button></div>
   <div class="cv" style="${s.cover?`background-image:url('${s.cover}')`:''}">${s.cover?'':esc((s.title||'?')[0])}</div>
-  <div><h3>${esc(s.title)}</h3><p class="meta">${esc(s.artist||'아티스트 미정')} · BPM ${s.bpm} · <span class="mono">songs/${esc(s.slug||'(폴더 이름 없음)')}</span></p>
-  <div class="tags">${BS.DIFFS.map(d=>{const c=s.charts[d.k];return`<span class="d ${c.notes.length?'':'z'}" style="--dc:${d.c};--dt:${d.t}">${d.n} ${c.level} · ${c.notes.length}</span>`}).join('')}<span>캐릭터 ${s.chars.length}</span>${useYt(s)?'<span class="ok">▶ 유튜브</span>':s.media?`<span class="ok">${esc(s.mediaName||'미디어')}</span>`:'<span class="warn">영상/음악 없음</span>'}</div></div>
+  <div><h3>${esc(s.title)}</h3><p class="meta">${esc(s.artist||'아티스트 미정')} · BPM ${s.bpm}${(s.bpms||[]).length?' → '+s.bpms.map(x=>x.bpm).join(' → '):''} · <span class="mono">songs/${esc(s.slug||'(폴더 이름 없음)')}</span></p>
+  <div class="tags"><span class="d ${s.charts.hard.notes.length?'':'z'}" style="--dc:#18d8e0;--dt:#05262b">Lv.${s.charts.hard.level} · ${s.charts.hard.notes.length}노트</span><span>캐릭터 ${s.chars.length}</span>${useYt(s)?'<span class="ok">▶ 유튜브</span>':s.media?`<span class="ok">${esc(s.mediaName||'미디어')}</span>`:'<span class="warn">영상/음악 없음</span>'}</div></div>
   <div class="acts"><label class="chk"><input type="checkbox" data-a="inc" ${s.include!==false?'checked':''}> 빌드 포함</label><button class="pri" data-a="edit">편집</button><button data-a="test">테스트</button><button data-a="share" title="이 곡만 zip으로 내보내기">공유</button><button class="ghost danger" data-a="del">삭제</button></div></div>`).join(''):'<div class="empty">아직 수록곡이 없습니다. \'새 곡 추가\'로 시작하거나 예전에 빌드한 zip을 불러오십시오.</div>';
  ROS=(await DB.all('roster')).sort((a,b)=>(a.order||0)-(b.order||0));SYS=Object.assign(newSys(),(await DB.all('system')).find(x=>x.id==='sys')||{});renderRoster();renderSys();applySounds();
  $('#cCount').textContent=COM.length?`${COM.length}편 · 곡 시작 전 랜덤 표시`:'';
@@ -303,7 +303,7 @@ $('#songList').addEventListener('click',async e=>{const b=e.target.closest('[dat
 $('#songList').addEventListener('change',async e=>{const c=e.target.closest('[data-a=inc]');if(!c)return;const s=LIB.find(x=>x.id===c.closest('.srow').dataset.id);s.include=c.checked;await DB.put(s);renderHome()});
 $('#hNew').onclick=()=>{const s=newSong();s.order=LIB.length;openEditor(s,true)};
 $('#hDemo').onclick=async()=>{const s=newSong();Object.assign(s,{title:'데모 스테이지',artist:'프로젝트 젯카이',slug:'demo',slugIn:'demo',bpm:128,offset:1500,length:1.5+88*60/128,charts:demoCharts(),order:LIB.length});s.chars=[0,1,2].map(i=>BS.newChar(i));s.chars[1].size=110;
- if(LIB.some(x=>x.slug==='demo')){let k=2;while(LIB.some(x=>x.slug==='demo-'+k))k++;s.slug=s.slugIn='demo-'+k}await DB.put(s);renderHome();toast('데모 채보(3개 난이도)를 추가했습니다. 음악 없이 메트로놈으로 재생됩니다.')};
+ if(LIB.some(x=>x.slug==='demo')){let k=2;while(LIB.some(x=>x.slug==='demo-'+k))k++;s.slug=s.slugIn='demo-'+k}await DB.put(s);renderHome();toast('데모 채보를 추가했습니다. 음악 없이 메트로놈으로 재생됩니다.')};
 
 /* ---------- game settings + rank lines ---------- */
 $('#hGame').onclick=()=>{const L=gameLines();BS.modal(`<h3>게임 설정 · 대사</h3>
@@ -321,17 +321,17 @@ $('#hGame').onclick=()=>{const L=gameLines();BS.modal(`<h3>게임 설정 · 대�
 $('#hAch').onclick=()=>{const A=SYS.ach=SYS.ach||{};const songs=LIB.filter(x=>x.include!==false);
  BS.modal(`<h3>업적 편집</h3><p class="sub">이름과 설명을 바꿀 수 있습니다. 비워 두면 기본값을 씁니다. '숨김'을 켜면 달성하기 전까지 ???로 보입니다.</p>
  <div class="achx">${BS.ACH_DEF.map(([k,n,d])=>{const c=A[k]||{};return`<div class="achr" data-ak="${k}"><div class="row" style="gap:8px"><input type="text" data-an value="${esc(c.name||'')}" placeholder="${esc(n)}" style="flex:1;min-width:160px"><label class="chk sub"><input type="checkbox" data-ah ${c.hidden?'checked':''}> 숨김</label><label class="chk sub"><input type="checkbox" data-ao ${c.off?'':'checked'}> 사용</label></div><input type="text" data-ad value="${esc(c.desc||'')}" placeholder="${esc(d)}"><small class="sub">조건: ${ACH_COND[k]}</small></div>`}).join('')}</div>
- <h4 style="margin:10px 0 2px">곡 업적</h4><p class="sub">곡마다 가장 높은 난이도를 풀 콤보로 클리어하면 달성합니다. 이름·설명은 곡 편집의 '곡 정보' 탭에서 바꿉니다.</p>
+ <h4 style="margin:10px 0 2px">곡 업적</h4><p class="sub">곡마다 풀 콤보로 클리어하면 달성합니다. 이름·설명은 곡 편집의 '곡 정보' 탭에서 바꿉니다.</p>
  <div class="sub" style="display:grid;gap:3px">${songs.length?songs.map(x=>`<span>♪ ${esc(x.title)} → <b style="color:var(--ink)">${x.achOff?'(끔)':esc(x.achName||x.title+' 정복')}</b></span>`).join(''):'아직 곡이 없습니다'}</div>
  <div class="mbtns"><button class="ghost" id="aReset">전부 기본값</button><span style="flex:1"></span><button class="ghost" id="aNo">취소</button><button class="pri" id="aOk">저장</button></div>`);
  $('#aNo').onclick=BS.closeModal;
  $('#aReset').onclick=()=>{$$('.achr').forEach(r=>{r.querySelector('[data-an]').value='';r.querySelector('[data-ad]').value='';r.querySelector('[data-ah]').checked=false;r.querySelector('[data-ao]').checked=true})};
  $('#aOk').onclick=async()=>{const o={};$$('.achr').forEach(r=>{const c={name:r.querySelector('[data-an]').value.trim(),desc:r.querySelector('[data-ad]').value.trim(),hidden:r.querySelector('[data-ah]').checked,off:!r.querySelector('[data-ao]').checked};o[r.dataset.ak]=c});SYS.ach=o;await saveSys();BS.closeModal();toast('업적을 저장했습니다')}};
-const ACH_COND={firstClear:'곡을 처음 클리어',firstFC:'아무 곡이나 풀 콤보',firstAP:'아무 곡이나 올 퍼펙트',firstOver:'처음으로 라이프 소진(COMBO OVER)',firstScout:'스카우트 1회',fullTeam:'라이브 멤버 5명 배치 + "배치된 캐릭터로 라이브 하기" 켜고 한 곡 플레이',allChars:'모든 캐릭터 보유',allComics:'모든 로딩 만화를 한 번씩 봄',allS:'모든 곡에서 (아무 난이도나) S 랭크',allUnlock:'모든 로딩 만화 + 모든 캐릭터 해금'};
+const ACH_COND={firstClear:'곡을 처음 클리어',firstFC:'아무 곡이나 풀 콤보',firstAP:'아무 곡이나 올 퍼펙트',firstOver:'처음으로 라이프 소진(COMBO OVER)',firstScout:'스카우트 1회',fullTeam:'라이브 멤버 5명 배치 + "배치된 캐릭터로 라이브 하기" 켜고 한 곡 플레이',allChars:'모든 캐릭터 보유',allComics:'모든 로딩 만화를 한 번씩 봄',allS:'모든 곡에서 S 랭크',allUnlock:'모든 로딩 만화 + 모든 캐릭터 해금'};
 
 /* ---------- roster (scout characters) ---------- */
 let ROS=[],SYS=null;
-const newSys=()=>({id:'sys',splash:[],splashBg:'#ffffff',titleBg:null,bgm:null,bgmName:'',banner:null,startTickets:3,resultImg:{},sounds:{},soundVol:{},touchImg:null,clearImg:null,stageImg:null,achImg:null,scoutBtn:null,glassesImg:null,ach:{},colors:{}});
+const newSys=()=>({id:'sys',splash:[],splashBg:'#ffffff',titleBg:null,bgm:null,bgmName:'',banner:null,startTickets:3,resultImg:{},sounds:{},soundVol:{},touchImg:null,clearImg:null,stageImg:null,achImg:null,scoutBtn:null,glassesImg:null,achCharImg:null,achCharLines:{},achCharFaces:[],lvImgG:null,lvImgY:null,lvImgR:null,ach:{},colors:{}});
 const RK=[['S','S 랭크'],['A','A 랭크'],['B','B 랭크'],['C','C 랭크'],['D','D 랭크']],RMOOD={S:'combo',A:'combo',B:'idle',C:'idle',D:'miss'};
 const SLN2={idle:'무대 기본',combo:'무대 콤보',miss:'무대 미스'};
 function renderRoster(){$('#rCount').textContent=ROS.length?`${ROS.length}명`:'';
@@ -369,6 +369,15 @@ function renderSys(){const S=SYS,img=(k,lb,hint,cls='')=>`<div class="sysrow"><b
  <div class="sysrow"><b>노트 · 레일 색</b><span class="sub">플레이 화면의 노트와 레일 색입니다. 바꾸면 바로 저장되고, '미리보기'를 누르면 설정 창의 미리보기 레인으로 확인할 수 있습니다. 노트는 이 색보다 조금 밝게 그려집니다.</span>
   <div class="row" style="gap:14px;flex-wrap:wrap">${BS.COLOR_KEYS.map(([k,lb])=>`<label class="row sub" style="gap:6px"><input type="color" data-col="${k}" value="${esc((S.colors&&S.colors[k])||BS.COLOR_DEF[k])}"> ${lb}</label>`).join('')}</div>
   <div class="row"><button id="colPrev">미리보기</button><button class="ghost" id="colReset">기본 색으로</button></div></div>
+ <div class="sysrow"><b>레벨 마크</b><span class="sub">곡 레벨(1~15)은 Lv.숫자와 별로 표시됩니다. 1~5번째 별은 초록, 6~10번째는 노랑, 11~15번째는 빨강 마크를 씁니다 (예: Lv.7 = 초록 5개 + 노랑 2개). 각 마크를 원하는 이미지로 바꿀 수 있습니다. 투명 배경 PNG, 정사각형 추천. 비워 두면 기본 별이 나옵니다.</span>
+  <div class="row" style="gap:16px;flex-wrap:wrap;margin-top:4px">${[['lvImgG','초록 (1~5)','g'],['lvImgY','노랑 (6~10)','y'],['lvImgR','빨강 (11~15)','r']].map(([k,lb,t])=>`<div class="row" style="gap:8px"><div class="cv" role="button" tabindex="0" data-si="${k}" style="width:56px;height:56px;background-size:contain;background-repeat:no-repeat;background-position:center;background-image:url('${S[k]||BS.LV_DEF[t]}')"></div><div><b style="font-size:13px">${lb}</b><br>${S[k]?`<button class="ghost" data-sx="${k}" style="min-height:28px;padding:1px 10px;margin-top:4px">기본으로</button>`:'<span class="sub">기본 별</span>'}</div></div>`).join('')}</div>
+  <div style="margin-top:8px">${BS.lvHTML(7,true)} &nbsp; ${BS.lvHTML(15,true)}</div></div>
+ ${img('achCharImg','업적 화면 캐릭터','업적 화면 왼쪽 1/4 칸에 크게 서 있는 캐릭터 스탠딩 일러스트입니다. 칸 높이에 맞춰 크게 나오고, 누르면 아래 대사가 말풍선으로 나옵니다. 투명 배경 PNG, 세로로 긴 전신 이미지(가로:세로 약 1:2 이상)를 추천합니다. 비워 두면 기본 캐릭터가 나옵니다.')}
+ <div class="sysrow"><b>업적 화면 캐릭터 표정</b><span class="sub">대사마다 표정을 바꿀 수 있습니다. 여기에 표정 이름과 이미지를 등록한 뒤, 대사 앞에 <b>[표정이름]</b>을 붙이면 그 줄이 나올 때 이미지가 바뀝니다. 예: <code>[화남] 100번이요?! 진짜 너무해요!</code> · 표정을 안 붙인 줄과 대사가 끝난 뒤에는 기본 스탠딩 이미지로 돌아갑니다. 표정 이미지는 기본 이미지와 같은 크기·구도로 만드는 것을 추천합니다.</span>
+  <div style="display:grid;gap:8px">${(S.achCharFaces||[]).map((f,i)=>`<div class="row" style="gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 10px"><div class="cv" role="button" tabindex="0" data-fi="${i}" style="width:56px;height:56px;flex:none;background-size:contain;background-repeat:no-repeat;background-position:center;${f.img?`background-image:url('${f.img}')`:''}">${f.img?'':'+'}</div><label class="row sub" style="gap:6px;flex:1">이름 <input type="text" data-fn="${i}" value="${esc(f.name||'')}" placeholder="예: 화남" style="flex:1;min-width:80px"></label><span class="sub">${f.name?`[${esc(f.name)}]`:''}</span><button class="ghost" data-fx2="${i}" style="min-height:32px;padding:2px 10px">삭제</button></div>`).join('')||'<span class="sub">아직 없습니다</span>'}</div>
+  <div class="row"><button id="faceAdd">+ 표정 추가</button></div></div>
+ <div class="sysrow"><b>업적 화면 캐릭터 대사</b><span class="sub">한 줄에 대사 하나씩 적으십시오. 줄 앞에 [표정이름]을 붙이면 그 줄에서 표정이 바뀝니다. 누르면 첫 줄부터 차례로, 잠시 뒤 다음 줄이 저절로 나옵니다. 10번·50번·100번째 터치에는 각각의 대사가 나오고, 100번째 대사가 끝나면 캐릭터가 화면 아래로 숨었다가 20초 뒤 머리만 빼꼼 내밉니다. 비워 둔 칸은 기본 대사를 씁니다.</span>
+  <div style="display:grid;gap:8px">${[['enter','업적 화면에 들어올 때 (여러 줄 중 랜덤 한 줄)'],['tap','기본 터치'],['t10','10번째 터치'],['t50','50번째 터치'],['t100','100번째 터치 (끝나면 숨음)']].map(([k,lb])=>`<label class="fld">${lb}<textarea data-acl="${k}" rows="2" placeholder="${esc(BS.ACHCHAR_DEF[k].join('\n'))}">${esc(((S.achCharLines||{})[k]||[]).join('\n'))}</textarea></label>`).join('')}</div></div>
  ${img('stageImg','무대 이미지','플레이 화면·스카우트 화면의 무대 대신 나올 이미지입니다. 화면 아래쪽에 맞춰 붙고 가로 폭은 최대 980px로 맞춰집니다. 투명 배경 PNG, 가로 4:1 정도를 추천합니다. 캐릭터 발은 무대 칸 아래에서 약 1/5 높이에 섭니다. 비워 두면 기본 무대가 나옵니다.','wide-img')}
  ${img('touchImg','터치 효과 이미지','화면을 누를 때 퍼지는 별 대신 나올 이미지입니다. 투명 배경 PNG, 정사각형 추천 (작게 줄여 저장됩니다). 비워 두면 기본 민트 별이 나옵니다.')}
  ${img('scoutBtn','스카우트 버튼','곡 선택 화면 왼쪽 아래의 SCOUT 버튼 이미지입니다. 넣으면 기본 버튼 대신 이 이미지가 틀 없이 그대로 나옵니다 (투명 배경 PNG 사용 가능, 가로 폭 약 100~140px에 맞춰 비율 유지). 티켓 수 표시는 오른쪽 위에 그대로 나옵니다.')}
@@ -388,7 +397,7 @@ function renderSys(){const S=SYS,img=(k,lb,hint,cls='')=>`<div class="sysrow"><b
  box.querySelectorAll('[data-sndp]').forEach(b=>b.onclick=()=>{const a=window.__sndA||(window.__sndA=new Audio());a.pause();a.src=URL.createObjectURL(S.splash[+b.dataset.sndp].snd);a.volume=Math.min(1,SET.vol+.2);a.play().catch(()=>{})});
  $('#spBg').onchange=async e=>{S.splashBg=e.target.value;await saveSys();renderSys()};
  $('#spPrev').onclick=()=>splashPreview(S);
- box.querySelectorAll('[data-si]').forEach(el=>el.onclick=async()=>{const f=await pickFile('image/*');if(!f)return;S[el.dataset.si]=await readImage(f,el.dataset.si==='touchImg'||el.dataset.si==='achImg'?256:el.dataset.si==='scoutBtn'||el.dataset.si==='glassesImg'?600:el.dataset.si==='stageImg'?2000:1920);await saveSys();applySounds();renderSys()});
+ box.querySelectorAll('[data-si]').forEach(el=>el.onclick=async()=>{const f=await pickFile('image/*');if(!f)return;S[el.dataset.si]=await readImage(f,el.dataset.si==='touchImg'||el.dataset.si==='achImg'||/^lvImg/.test(el.dataset.si)?256:el.dataset.si==='scoutBtn'||el.dataset.si==='glassesImg'?600:el.dataset.si==='achCharImg'?1600:el.dataset.si==='stageImg'?2000:1920);await saveSys();applySounds();renderSys()});
  box.querySelectorAll('[data-sx]').forEach(b=>b.onclick=async()=>{S[b.dataset.sx]=null;await saveSys();applySounds();renderSys()});
  $('#bgmPick').onclick=async()=>{const f=await pickFile('audio/*');if(!f)return;S.bgm=f;S.bgmName=f.name;await saveSys();renderSys()};
  const bp=$('#bgmPlay');if(bp)bp.onclick=()=>{const a=window.__bgmA||(window.__bgmA=new Audio());if(!a.paused){a.pause();bp.textContent='듣기';return}a.src=URL.createObjectURL(S.bgm);a.volume=BS.musicLevel();a.play().catch(()=>{});bp.textContent='정지'};
@@ -400,8 +409,14 @@ function renderSys(){const S=SYS,img=(k,lb,hint,cls='')=>`<div class="sysrow"><b
  box.querySelectorAll('[data-sdp]').forEach(b=>b.onclick=()=>{AU.init();const k=b.dataset.sdp;if(k==='score'&&!AU.has('score')){let i=0;const iv=setInterval(()=>{AU.play('tick',.35,1+i/18*1.2);if(++i>18){clearInterval(iv);AU.play('ding',.7)}},65);return}AU.play(k,1)});
  box.querySelectorAll('[data-col]').forEach(inp=>{inp.oninput=()=>{S.colors=S.colors||{};S.colors[inp.dataset.col]=inp.value;BS.setColors(S.colors)};inp.onchange=async()=>{await saveSys()}});
  $('#colPrev').onclick=()=>BS.openSettings();$('#colReset').onclick=async()=>{S.colors={};BS.setColors(S.colors);await saveSys();renderSys()};
+ const fc=()=>S.achCharFaces=S.achCharFaces||[];
+ $('#faceAdd').onclick=async()=>{fc().push({name:'',img:null});await saveSys();renderSys()};
+ box.querySelectorAll('[data-fi]').forEach(el=>el.onclick=async()=>{const f=await pickFile('image/*');if(!f)return;fc()[+el.dataset.fi].img=await readImage(f,1600);await saveSys();renderSys()});
+ box.querySelectorAll('[data-fn]').forEach(el=>el.onchange=async()=>{fc()[+el.dataset.fn].name=el.value.trim().replace(/[\[\]]/g,'');await saveSys();renderSys()});
+ box.querySelectorAll('[data-fx2]').forEach(el=>el.onclick=async()=>{fc().splice(+el.dataset.fx2,1);await saveSys();renderSys()});
+ box.querySelectorAll('[data-acl]').forEach(ta=>ta.onchange=async()=>{S.achCharLines=S.achCharLines||{};S.achCharLines[ta.dataset.acl]=ta.value.split('\n').map(x=>x.trim()).filter(Boolean);await saveSys()});
  $('#sysTix').onchange=async e=>{S.startTickets=Math.max(0,+e.target.value||0);await saveSys()}}
-function applySounds(){BS.setGlassesImage(SYS&&SYS.glassesImg||null);BS.setStageImage(SYS&&SYS.stageImg||null);BS.setColors(SYS&&SYS.colors);BS.setTouchImage(SYS&&SYS.touchImg||null);AU.vol=Object.assign({},(SYS&&SYS.soundVol)||{});const m={};const so=(SYS&&SYS.sounds)||{};for(const k in so)if(so[k]&&so[k].f)m[k]=so[k].f;AU.setCustom(m)}
+function applySounds(){BS.setLevelImages({g:SYS&&SYS.lvImgG,y:SYS&&SYS.lvImgY,r:SYS&&SYS.lvImgR});BS.setGlassesImage(SYS&&SYS.glassesImg||null);BS.setStageImage(SYS&&SYS.stageImg||null);BS.setColors(SYS&&SYS.colors);BS.setTouchImage(SYS&&SYS.touchImg||null);AU.vol=Object.assign({},(SYS&&SYS.soundVol)||{});const m={};const so=(SYS&&SYS.sounds)||{};for(const k in so)if(so[k]&&so[k].f)m[k]=so[k].f;AU.setCustom(m)}
 function splashPreview(S){let el=$('#spPrevBox');if(!el){document.body.insertAdjacentHTML('beforeend','<div class="spprev" id="spPrevBox"><img alt=""></div>');el=$('#spPrevBox')}
  const im=el.querySelector('img');el.style.background=S.splashBg;el.classList.add('on');let i=0,t=0,done=false;const end=()=>{done=true;clearTimeout(t);if(window.__sndA)window.__sndA.pause();el.classList.remove('on')};el.onclick=end;
  const next=()=>{if(done)return;if(i>=S.splash.length)return end();const it=S.splash[i++];im.classList.remove('show');im.onload=()=>{requestAnimationFrame(()=>im.classList.add('show'));if(it.snd){const a=window.__sndA||(window.__sndA=new Audio());a.pause();a.src=URL.createObjectURL(it.snd);a.volume=Math.min(1,SET.vol+.2);a.play().catch(()=>{})}t=setTimeout(()=>{im.classList.remove('show');t=setTimeout(next,750)},700+it.ms)};im.src=it.img};next()}
@@ -440,7 +455,7 @@ $('#hBuild').onclick=()=>{if(!LIB.length){toast('빌드할 곡이 없습니다')
   $('#bGo').disabled=true;try{const full=$('#bFull').checked;const blob=await build(songs,full,(p,m)=>{$('#bProg').style.width=p*100+'%';$('#bMsg').textContent=m});
    $('#bMsg').textContent=`완성: ${(blob.size/1048576).toFixed(1)} MB`;await saveFile((full?'project-zetkai-game':'songs')+'.zip',blob)}catch(e){console.error(e);toast('빌드 중 문제가 생겼습니다: '+e.message)}finally{const g=$('#bGo');if(g)g.disabled=false}}};
 function songFiles(s,dir,share){const files=[];
-  const out={title:s.title,artist:s.artist,bpm:s.bpm,offset:s.offset,length:s.length,previewStart:s.previewStart,achName:s.achName||'',achDesc:s.achDesc||'',achOff:!!s.achOff,comboTh:s.comboTh,missMs:s.missMs,charts:s.charts,chars:[]};
+  const out={title:s.title,artist:s.artist,bpm:s.bpm,bpms:BS.cleanBpms(s.bpms),offset:s.offset,length:s.length,previewStart:s.previewStart,achName:s.achName||'',achDesc:s.achDesc||'',achOff:!!s.achOff,comboTh:s.comboTh,missMs:s.missMs,charts:s.charts,chars:[]};
   if(BS.ytId(s.yt)){out.yt=BS.ytId(s.yt);out.ytOff=Math.round(+s.ytOff||0);out.src=s.src==='yt'?'yt':'file';if(s.ytDur)out.ytDur=s.ytDur}
   if(s.media&&(share||!useYt(s))){const ext=extOf(s.mediaName)||extOfMime(s.mediaType||s.media.type);out.media='media.'+ext;files.push({name:dir+out.media,data:s.media})}
   for(const k of ['cover','bg'])if(s[k]){const b=dataURLToBlob(s[k]);const n=`${k}.${extOfMime(b.type)}`;out[k]=n;files.push({name:dir+n,data:b})}
@@ -452,7 +467,7 @@ async function build(songs,full,prog){const files=[],root=full?'project-zetkai/'
  prog(.87,'만화 담는 중…');const comics=[];COM.filter(c=>c.include!==false&&c.pages.length).forEach((c,ci)=>{const pages=c.pages.map((p,pi)=>{const b=dataURLToBlob(p);const n=`comics/${ci+1}_${pi+1}.${extOfMime(b.type)}`;files.push({name:`${root}songs/${n}`,data:b});return n});comics.push({id:c.id,title:c.title,desc:c.desc||'',pages})});
  prog(.89,'캐릭터·시스템 담는 중…');const put=(src,name,fn)=>{if(!src)return null;const b=src instanceof Blob?src:dataURLToBlob(src);const n=`${name}.${src instanceof Blob?(extOf(fn)||extOfMime(b.type)):extOfMime(b.type)}`;files.push({name:`${root}songs/${n}`,data:b});return n};
  const roster=ROS.filter(c=>c.include!==false).map((c,i)=>({id:c.id,name:c.name,kind:c.kind||'',desc:c.desc||'',line:c.line||'',jump:c.jump??100,size:c.size??100,flip:!!c.flip,img:put(c.img,`chars/${i+1}_main`),stage:{idle:put(c.stage&&c.stage.idle,`chars/${i+1}_idle`),combo:put(c.stage&&c.stage.combo,`chars/${i+1}_combo`),miss:put(c.stage&&c.stage.miss,`chars/${i+1}_miss`)}}));
- const sysOut={splash:{bg:SYS.splashBg,items:SYS.splash.map((it,i)=>({src:put(it.img,`system/splash_${i+1}`),snd:put(it.snd,`system/splash_${i+1}_sound`,it.sndName),ms:it.ms}))},titleBg:put(SYS.titleBg,'system/title_bg'),clearImg:put(SYS.clearImg,'system/clear_img'),touchImg:put(SYS.touchImg,'system/touch'),stageImg:put(SYS.stageImg,'system/stage'),achImg:put(SYS.achImg,'system/ach_stamp'),glassesImg:put(SYS.glassesImg,'system/glasses'),scoutBtn:put(SYS.scoutBtn,'system/scout_button'),ach:SYS.ach||{},colors:SYS.colors||{},titleBgm:put(SYS.bgm,'system/title_bgm',SYS.bgmName),banner:put(SYS.banner,'system/scout_banner'),startTickets:+SYS.startTickets||0,resultChar:Object.fromEntries(Object.entries(SYS.resultImg||{}).filter(([k,v])=>v).map(([k,v])=>[k,put(v,`system/result_${k}`)])),soundVol:SYS.soundVol||{},sounds:Object.fromEntries(Object.entries(SYS.sounds||{}).filter(([k,v])=>v&&v.f).map(([k,v])=>[k,put(v.f,`system/snd_${k}`,v.name)]))};
+ const sysOut={splash:{bg:SYS.splashBg,items:SYS.splash.map((it,i)=>({src:put(it.img,`system/splash_${i+1}`),snd:put(it.snd,`system/splash_${i+1}_sound`,it.sndName),ms:it.ms}))},titleBg:put(SYS.titleBg,'system/title_bg'),clearImg:put(SYS.clearImg,'system/clear_img'),touchImg:put(SYS.touchImg,'system/touch'),stageImg:put(SYS.stageImg,'system/stage'),achImg:put(SYS.achImg,'system/ach_stamp'),achCharImg:put(SYS.achCharImg,'system/ach_char'),lvImgG:put(SYS.lvImgG,'system/lv_green'),lvImgY:put(SYS.lvImgY,'system/lv_yellow'),lvImgR:put(SYS.lvImgR,'system/lv_red'),achCharLines:SYS.achCharLines||{},achCharFaces:(SYS.achCharFaces||[]).filter(f=>f&&f.name&&f.img).map((f,i)=>({name:f.name,img:put(f.img,'system/ach_face_'+(i+1))})),glassesImg:put(SYS.glassesImg,'system/glasses'),scoutBtn:put(SYS.scoutBtn,'system/scout_button'),ach:SYS.ach||{},colors:SYS.colors||{},titleBgm:put(SYS.bgm,'system/title_bgm',SYS.bgmName),banner:put(SYS.banner,'system/scout_banner'),startTickets:+SYS.startTickets||0,resultChar:Object.fromEntries(Object.entries(SYS.resultImg||{}).filter(([k,v])=>v).map(([k,v])=>[k,put(v,`system/result_${k}`)])),soundVol:SYS.soundVol||{},sounds:Object.fromEntries(Object.entries(SYS.sounds||{}).filter(([k,v])=>v&&v.f).map(([k,v])=>[k,put(v.f,`system/snd_${k}`,v.name)]))};
  files.unshift({name:`${root}songs/songs.js`,data:`/* 프로젝트 젯카이 곡 목록 — 개발자 도구로 생성 */\nwindow.BEAT_GAME = ${JSON.stringify(Object.assign({title:GAME.title,subtitle:GAME.subtitle,galleryOpen:!!GAME.galleryOpen,life:GAME.life!==false,lines:gameLines()},sysOut))};\nwindow.BEAT_SONG_LIST = ${JSON.stringify(songs.map(s=>s.slug))};\nwindow.BEAT_COMICS = ${JSON.stringify(comics)};\nwindow.BEAT_ROSTER = ${JSON.stringify(roster)};\n`});
  if(full){prog(.92,'게임 파일 담는 중…');const get=async u=>{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw 0;return await r.blob()};
   try{files.push({name:root+'index.html',data:await get(GAME_PAGE)},{name:root+'editor.html',data:await get(TOOL_PAGE)},{name:root+'engine.js',data:await get('engine.js')},{name:root+'style.css',data:await get('style.css')},{name:root+'autochart.js',data:await get('autochart.js')})}
@@ -466,8 +481,8 @@ $('#hImport').onclick=async()=>{const f=await pickFile('.zip,application/zip');i
   const sj=names.find(n=>/(^|\/)songs\/songs\.js$/.test(n));const sroot=sj?sj.replace(/songs\.js$/,''):'';
   if(sj){const t=await (await z[sj]()).text();const g=parseJS(t,'BEAT_GAME'),lst=parseJS(t,'BEAT_SONG_LIST'),cm=parseJS(t,'BEAT_COMICS');
    const rs=parseJS(t,'BEAT_ROSTER');const zf=async p=>{if(!p||!z[sroot+p])return null;return new Blob([await z[sroot+p]()],{type:MIME[extOf(p)]||'application/octet-stream'})};const zd=async p=>{const b=await zf(p);return b?await blobToDataURL(b):null};
-   if(g){const sysKeys=['splash','titleBg','titleBgm','banner','startTickets','resultChar','sounds','soundVol','clearImg','touchImg','stageImg','achImg','scoutBtn','glassesImg','ach','colors'];const hasSys=sysKeys.some(k=>g[k]!=null);
-    if(hasSys&&(!LIB.length||await BS.confirm('시작 로고·타이틀 배경·BGM·스카우트 배너를 불러온 값으로 바꾸시겠습니까?','바꾸기'))){const ns=newSys();ns.splashBg=g.splash&&g.splash.bg||'#ffffff';for(const it of (g.splash&&g.splash.items)||[]){const d=await zd(it.src);if(d){const sb=await zf(it.snd);ns.splash.push({img:d,ms:+it.ms||2000,snd:sb,sndName:sb?it.snd.split('/').pop():''})}}ns.titleBg=await zd(g.titleBg);ns.clearImg=await zd(g.clearImg);ns.touchImg=await zd(g.touchImg);ns.stageImg=await zd(g.stageImg);ns.achImg=await zd(g.achImg);ns.scoutBtn=await zd(g.scoutBtn);ns.ach=Object.assign({},g.ach||{});ns.colors=Object.assign({},g.colors||{});ns.glassesImg=await zd(g.glassesImg);ns.banner=await zd(g.banner);const bb=await zf(g.titleBgm);if(bb){ns.bgm=bb;ns.bgmName=g.titleBgm.split('/').pop()}ns.startTickets=+g.startTickets||0;ns.resultImg={};for(const k in (g.resultChar||{})){const d=await zd(g.resultChar[k]);if(d)ns.resultImg[k]=d}ns.soundVol=Object.assign({},g.soundVol||{});ns.sounds={};for(const k in (g.sounds||{})){const b=await zf(g.sounds[k]);if(b)ns.sounds[k]={f:b,name:g.sounds[k].split('/').pop()}}SYS=ns;applySounds();await DB.put(SYS,'system')}
+   if(g){const sysKeys=['splash','titleBg','titleBgm','banner','startTickets','resultChar','sounds','soundVol','clearImg','touchImg','stageImg','achImg','scoutBtn','glassesImg','achCharImg','achCharLines','achCharFaces','lvImgG','lvImgY','lvImgR','ach','colors'];const hasSys=sysKeys.some(k=>g[k]!=null);
+    if(hasSys&&(!LIB.length||await BS.confirm('시작 로고·타이틀 배경·BGM·스카우트 배너를 불러온 값으로 바꾸시겠습니까?','바꾸기'))){const ns=newSys();ns.splashBg=g.splash&&g.splash.bg||'#ffffff';for(const it of (g.splash&&g.splash.items)||[]){const d=await zd(it.src);if(d){const sb=await zf(it.snd);ns.splash.push({img:d,ms:+it.ms||2000,snd:sb,sndName:sb?it.snd.split('/').pop():''})}}ns.titleBg=await zd(g.titleBg);ns.clearImg=await zd(g.clearImg);ns.touchImg=await zd(g.touchImg);ns.stageImg=await zd(g.stageImg);ns.achImg=await zd(g.achImg);ns.scoutBtn=await zd(g.scoutBtn);ns.ach=Object.assign({},g.ach||{});ns.colors=Object.assign({},g.colors||{});ns.glassesImg=await zd(g.glassesImg);ns.achCharImg=await zd(g.achCharImg);ns.lvImgG=await zd(g.lvImgG);ns.lvImgY=await zd(g.lvImgY);ns.lvImgR=await zd(g.lvImgR);ns.achCharLines=Object.assign({},g.achCharLines||{});ns.achCharFaces=[];for(const f of (g.achCharFaces||[]))if(f&&f.name)ns.achCharFaces.push({name:f.name,img:await zd(f.img)});ns.banner=await zd(g.banner);const bb=await zf(g.titleBgm);if(bb){ns.bgm=bb;ns.bgmName=g.titleBgm.split('/').pop()}ns.startTickets=+g.startTickets||0;ns.resultImg={};for(const k in (g.resultChar||{})){const d=await zd(g.resultChar[k]);if(d)ns.resultImg[k]=d}ns.soundVol=Object.assign({},g.soundVol||{});ns.sounds={};for(const k in (g.sounds||{})){const b=await zf(g.sounds[k]);if(b)ns.sounds[k]={f:b,name:g.sounds[k].split('/').pop()}}SYS=ns;applySounds();await DB.put(SYS,'system')}
     sysKeys.forEach(k=>delete g[k])}
    if(Array.isArray(rs))for(const c of rs){const ex=ROS.find(x=>x.id===c.id);await DB.put({id:c.id||uid(),name:c.name||'',kind:c.kind||'',desc:c.desc||'',line:c.line||'',jump:c.jump??100,size:c.size??100,flip:!!c.flip,include:true,order:ex?ex.order:ROS.length+rs.indexOf(c),img:await zd(c.img),stage:{idle:await zd(c.stage&&c.stage.idle),combo:await zd(c.stage&&c.stage.combo),miss:await zd(c.stage&&c.stage.miss)}},'roster')}
    if(g&&g.title&&(!LIB.length||await BS.confirm(`게임 설정(제목 '${g.title}', 대사)을 불러온 값으로 바꾸시겠습니까?`,'바꾸기'))){Object.assign(GAME,g);LS.set('bs_dev_game',GAME)}
@@ -489,7 +504,7 @@ $('#hImport').onclick=async()=>{const f=await pickFile('.zip,application/zip');i
 const ec=$('#ec'),ex=ec.getContext('2d');
 const E={song:null,diff:'normal',t:0,lastT:0,zoom:240,div:4,mode:'note',undo:[],redo:[],drag:null,rec:false,snapRec:true,metro:false,assist:true,dirty:false,tab:'song',pv:'idle',taps:[],pend:[null,null,null,null],hover:null,raf:0,geo:null,sel:new Set(),clip:null};
 const songLen=()=>P.has&&P.dur?P.dur:(+E.song.length||90);
-const b2s=b=>BS.b2ms(E.song,b)/1000,s2b=sec=>(sec*1000-E.song.offset)/BS.bms(E.song),snap=b=>Math.round(b*E.div)/E.div;
+const b2s=b=>BS.b2ms(E.song,b)/1000,s2b=sec=>BS.ms2b(E.song,sec*1000),snap=b=>Math.round(b*E.div)/E.div;
 const LC=BS.LC;
 async function loadEdMedia(){const s=E.song,src=mediaOf(s);if(src)await P.load(src);else P.unload();P.setVol(BS.musicLevel());
  if(P.isYt())await P.warm();
@@ -500,17 +515,17 @@ async function openEditor(song,isNew){AU.init();P.pause();
  await loadEdMedia();
  P.setRate(+$('#tRate').value);P.seek(0);drawDiff();setTab(E.tab);updTitle();updPlayBtn();
  cancelAnimationFrame(E.raf);E.raf=requestAnimationFrame(eLoop)}
-function drawDiff(){$('#eDiff').innerHTML=BS.DIFFS.map(d=>`<button data-d="${d.k}" style="--dc:${d.c};--dt:${d.t}" class="${d.k===E.diff?'on':''}">${d.n}${E.song.charts[d.k].notes.length?'':' ·'}</button>`).join('');$('#eLv').value=E.song.charts[E.diff].level}
+function drawDiff(){$('#eLv').value=E.song.charts[E.diff].level;$('#eLvMk').innerHTML=BS.lvHTML(E.song.charts[E.diff].level)}
 $('#eDiff').onclick=e=>{const b=e.target.closest('[data-d]');if(!b||b.dataset.d===E.diff)return;switchDiff(b.dataset.d)};
 function switchDiff(d){E.sel.clear();E.song.charts[E.diff].notes=E.song.notes;E.diff=d;E.song.notes=E.song.charts[d].notes;E.undo=[];E.redo=[];E.pend=[null,null,null,null];drawDiff();if(E.tab==='chart')setTab('chart');toast(`${BS.diffInfo(d).n} 채보 편집 중`)}
-$('#eLv').oninput=e=>{E.song.charts[E.diff].level=clamp(+e.target.value||1,1,99);markDirty()};
-function backToEditor(){BS.mountMedia($('#edPrev'));BS.mediaBox.style.display='';P.setVol(BS.musicLevel());P.pause();if(P._remount)loadEdMedia().then(()=>{P.setRate(+$('#tRate').value);P.seek(E.t)});P.setRate(+$('#tRate').value);P.seek(E.t);updPlayBtn();buildPrev();cancelAnimationFrame(E.raf);E.raf=requestAnimationFrame(eLoop)}
+$('#eLv').oninput=e=>{E.song.charts[E.diff].level=clamp(Math.round(+e.target.value)||1,1,BS.LV_MAX);$('#eLvMk').innerHTML=BS.lvHTML(E.song.charts[E.diff].level);markDirty()};
+function backToEditor(reason,mt){if(reason==='quit'&&isFinite(mt))E.t=clamp(mt,0,songLen());E.lastT=E.t;BS.mountMedia($('#edPrev'));BS.mediaBox.style.display='';P.setVol(BS.musicLevel());P.pause();if(P._remount)loadEdMedia().then(()=>{P.setRate(+$('#tRate').value);P.seek(E.t)});P.setRate(+$('#tRate').value);P.seek(E.t);updPlayBtn();buildPrev();cancelAnimationFrame(E.raf);E.raf=requestAnimationFrame(eLoop)}
 function markDirty(){E.song.charts[E.diff].notes=E.song.notes;E.dirty=true;updTitle();if(E.tab==='chart')updStats()}
 function updTitle(){$('#eTitle').innerHTML=esc(E.song.title||'제목 없음')+(E.dirty?' <span class="dot">● 저장 안 됨</span>':'')}
 async function saveSong(){if(E.song.slugIn&&!slugOk(E.song.slugIn)){toast('폴더 이름은 영문 소문자·숫자·-·_만 쓸 수 있습니다');setTab('song');return false}E.song.slug=slugFor(E.song);if(!E.song.slug)toast('폴더 이름이 비어 있습니다. 빌드하기 전에 곡 정보에서 넣어 주십시오');E.song.charts[E.diff].notes=E.song.notes;E.song.updated=Date.now();const c=cloneSong(E.song);delete c.notes;await DB.put(fixSong(c));E.dirty=false;updTitle();drawDiff();toast('저장했습니다');return true}
 $('#eSave').onclick=saveSong;
 $('#eBack').onclick=async()=>{P.pause();if(E.dirty){const ok=await saveSong();if(!ok)return}cancelAnimationFrame(E.raf);P.unload();show('home');renderHome()};
-const test=from=>{P.pause();E.song.charts[E.diff].notes=E.song.notes;if(!E.song.notes.length){toast('이 난이도는 아직 노트가 없습니다');return}BS.play(runtime(E.song,E.diff),{from,test:true,lines:gameLines(),life:GAME.life!==false,resultChar:(SYS&&SYS.resultImg)||{},backLabel:'에디터로',onExit:backToEditor})};
+const test=from=>{P.pause();E.song.charts[E.diff].notes=E.song.notes;if(!E.song.notes.length){toast('아직 노트가 없습니다');return}BS.play(runtime(E.song,E.diff),{from,test:true,lines:gameLines(),life:GAME.life!==false,resultChar:(SYS&&SYS.resultImg)||{},backLabel:'에디터로',onExit:backToEditor})};
 $('#eTest').onclick=()=>test(E.t);$('#eTest0').onclick=()=>test(0);
 $('#foldBtn').onclick=()=>{const p=$('#panel');p.classList.toggle('fold');$('#foldBtn').textContent=p.classList.contains('fold')?'패널 펼치기':'패널 접기'};
 
@@ -531,22 +546,23 @@ function eLoop(){if(cur!=='editor')return;E.raf=requestAnimationFrame(eLoop);if(
  if(P.playing){const nt=P.time();const a=E.lastT*1000,b=nt*1000;
   if(b>a&&b-a<300){let hit=false;const ps=$('#prevStage');for(const n of s.notes){const m=BS.b2ms(s,n.b);if(m>a&&m<=b){hit=true;if(ps)Stage.hop(ps,1,n.l)}}
    if(hit){if(E.assist&&!E.rec)AU.play('hit',.5)}
-   if(E.metro){const bm=BS.bms(s),ba=Math.floor((a-s.offset)/bm),bb=Math.floor((b-s.offset)/bm);if(bb>ba&&bb>=0)AU.play(bb%4===0?'hi':'tick',.55)}}
+   if(E.metro){const ba=Math.floor(BS.ms2b(s,a)),bb=Math.floor(BS.ms2b(s,b));if(bb>ba&&bb>=0)AU.play(bb%4===0?'hi':'tick',.55)}}
   E.t=nt;E.lastT=nt;if((P.has&&P.ended)||E.t>=songLen()){P.pause();E.t=Math.min(E.t,songLen());P.seek(E.t);updPlayBtn()}}
  eDraw();const b=s2b(E.t);$('#tTime').innerHTML=`<b>${fmt(E.t)}</b> · ${b>=0?`${Math.floor(b/4)+1}마디 ${Math.floor(b%4)+1}박`:'첫 박 전'}`;
- const ps=$('#prevStage');if(ps)Stage.tick(ps,E.pv,P.playing?(E.t*1000-E.song.offset)/BS.bms(E.song):null)}
+ const ps=$('#prevStage');if(ps)Stage.tick(ps,E.pv,P.playing?BS.ms2b(E.song,E.t*1000):null)}
 function fmt(t){t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return`${m}:${s.toFixed(3).padStart(6,'0')}`}
 function gcd(a,b){return b?gcd(b,a%b):a}
 function eDraw(){const[W,H]=BS.fit(ec,ex);const s=E.song;const gut=64,lanesW=Math.min(W-gut-12,400),x0=gut+(W-gut-12-lanesW)/2,lw=lanesW/4,py=Math.round(H*.8);E.geo={x0,lw,lanesW,py};
  const z=E.zoom,yOf=sec=>py-(sec-E.t)*z,rr=BS.rr,hexA=BS.hexA,dc=BS.diffInfo(E.diff).c;
  ex.fillStyle='#0b1013';ex.fillRect(0,0,W,H);ex.fillStyle='#141c22';ex.fillRect(x0,0,lanesW,H);ex.fillStyle=dc;ex.fillRect(x0-3,0,3,H);ex.fillRect(x0+lanesW,0,3,H);
- const bm=BS.bms(s)/1000,tLo=E.t-(H-py)/z,tHi=E.t+py/z;let dv=E.div;while(dv>1&&bm/dv*z<6)dv=dv>=4?dv/2:1;dv=Math.max(1,Math.round(dv));
- const bStart=Math.floor(s2b(tLo)*dv)/dv,lines=Math.min(4000,Math.ceil((tHi-tLo)/(bm/dv))+2);ex.textAlign='right';ex.textBaseline='middle';
+ const bm=BS.bmsAt(s,E.t*1000)/1000,tLo=E.t-(H-py)/z,tHi=E.t+py/z;let dv=E.div;while(dv>1&&bm/dv*z<6)dv=dv>=4?dv/2:1;dv=Math.max(1,Math.round(dv));
+ const bStart=Math.floor(s2b(tLo)*dv)/dv,lines=4000;ex.textAlign='right';ex.textBaseline='middle';
  for(let k=0;k<lines;k++){const bb=r6(bStart+k/dv),sec=b2s(bb),y=yOf(sec);if(y<-2)break;if(y>H+2)continue;const fr=((bb%1)+1)%1,isBeat=fr<1e-6||fr>1-1e-6,rb=Math.round(bb),isBar=isBeat&&((rb%4)+4)%4===0;
   if(isBar&&rb>=0){ex.fillStyle='rgba(255,255,255,.6)';ex.fillRect(x0,y-1,lanesW,2);ex.fillStyle='#d5e3e8';ex.font="italic 800 14px Rubik,sans-serif";ex.fillText(rb/4+1,x0-10,y-7);ex.fillStyle='#71838d';ex.font='500 11px Noto Sans KR,sans-serif';ex.fillText(fmt(sec),x0-10,y+8)}
   else if(isBeat){ex.fillStyle='rgba(255,255,255,.24)';ex.fillRect(x0,y,lanesW,1)}
   else{const q=Math.round(fr*dv),den=dv/gcd(q,dv);ex.fillStyle=den===2?'rgba(255,212,59,.35)':den%3===0?'rgba(255,127,191,.28)':'rgba(24,216,224,.22)';ex.fillRect(x0,y,lanesW,1)}}
  ex.fillStyle='rgba(255,255,255,.08)';for(let l=0;l<=4;l++)ex.fillRect(x0+l*lw-.5,0,1,H);
+ for(const c of BS.cleanBpms(s.bpms)){const y=yOf(b2s(c.b));if(y<-2||y>H+2)continue;ex.fillStyle='#ff6fb5';ex.fillRect(x0-6,y-1,lanesW+12,2);ex.textAlign='left';ex.font="italic 800 12px Rubik,sans-serif";ex.fillText('BPM '+c.bpm,x0+lanesW+8,y-6);ex.textAlign='right'}
  const y0=yOf(0);if(y0<H){ex.fillStyle='rgba(0,0,0,.55)';ex.fillRect(0,y0,W,H-y0)}
  const yl=yOf(songLen());if(yl>0){ex.fillStyle='rgba(0,0,0,.55)';ex.fillRect(0,0,W,yl);ex.fillStyle='#71838d';ex.textAlign='left';ex.font='500 12px Noto Sans KR,sans-serif';if(yl>16)ex.fillText('곡 끝',x0+6,yl-10);ex.textAlign='right'}
  const yb=yOf(s.offset/1000);if(yb>0&&yb<H){ex.fillStyle='#ffd43b';ex.fillRect(x0-9,yb-1,6,2)}
@@ -557,44 +573,51 @@ function eDraw(){const[W,H]=BS.fit(ec,ex);const s=E.song;const gut=64,lanesW=Mat
   if(E.sel.has(n)){ex.strokeStyle='#ffffff';ex.lineWidth=2.5;rr(ex,nx-3,Math.min(sy,ey)-9,nw+6,Math.abs(sy-ey)+18,8);ex.stroke()}}
  if(d0&&d0.type==='sel'){const ya=yOf(d0.s0),yb2=yOf(d0.s1);ex.fillStyle='rgba(24,216,224,.12)';ex.strokeStyle='#18d8e0';ex.lineWidth=1.5;ex.setLineDash([5,4]);const rx=Math.min(d0.x0,d0.x1),ry=Math.min(ya,yb2),rw=Math.abs(d0.x1-d0.x0),rh=Math.abs(yb2-ya);ex.fillRect(rx,ry,rw,rh);ex.strokeRect(rx,ry,rw,rh);ex.setLineDash([])}
  const d=E.drag;if(d&&d.type==='ln'){const sy=yOf(b2s(d.b0)),ey=yOf(b2s(Math.max(d.b0,d.b1)));ex.fillStyle=hexA('#ffd43b',.35);ex.fillRect(x0+d.l*lw+lw*.22,ey,lw*.56,sy-ey);rr(ex,x0+d.l*lw+lw*.08,sy-6,lw*.84,12,6);ex.fillStyle='#ffd43b';ex.fill()}
- const h=E.hover;if(h&&!d&&(E.mode==='note'||E.mode==='ln')&&h.l>=0&&!clash(h.l,h.b)){const y=yOf(b2s(h.b));rr(ex,x0+h.l*lw+lw*.08,y-6,lw*.84,12,6);ex.fillStyle=hexA(E.mode==='ln'?'#ffd43b':'#18d8e0',.3);ex.fill()}
+ const h=E.hover;if(h&&!d&&(E.mode==='note'||E.mode==='ln')&&h.l>=0){const y=yOf(b2s(h.b));rr(ex,x0+h.l*lw+lw*.08,y-6,lw*.84,12,6);ex.fillStyle=hexA(E.mode==='ln'?'#ffd43b':'#18d8e0',.3);ex.fill()}
  ex.fillStyle='#ff7fbf';ex.fillRect(0,py-1,W,2);ex.beginPath();ex.moveTo(0,py-7);ex.lineTo(10,py);ex.lineTo(0,py+7);ex.fill();
  ex.textAlign='center';for(let l=0;l<4;l++){ex.fillStyle='rgba(255,255,255,.35)';ex.font="italic 800 13px Rubik,sans-serif";ex.fillText(BS.keyName(SET.keys[l]),x0+lw*(l+.5),py+16)}
- ex.textAlign='left';ex.font='italic 800 13px Rubik,sans-serif';ex.fillStyle=dc;ex.fillText(`${BS.diffInfo(E.diff).n} ${s.charts[E.diff].level}`,x0+6,16)}
+ ex.textAlign='left';ex.font='italic 800 13px Rubik,sans-serif';ex.fillStyle=dc;ex.fillText(`Lv.${s.charts[E.diff].level}`,x0+6,16)}
 
 function ePos(e){const r=ec.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,g=E.geo;let l=Math.floor((x-g.x0)/g.lw);if(l<0||l>3)l=-1;const sec=E.t+(g.py-y)/E.zoom;return{x,y,l,sec,b:r6(snap(s2b(sec)))}}
+// the tail end of a long note under the pointer (grab it to make the long note longer or shorter)
+function tailHit(p){if(p.l<0)return null;const g=E.geo;let best=null,bd=11;for(const n of E.song.notes){if(n.l!==p.l||n.e==null)continue;const d=Math.abs(g.py-(b2s(n.e)-E.t)*E.zoom-p.y);if(d<bd){bd=d;best=n}}return best}
 function hitNote(p){if(p.l<0)return null;const g=E.geo,yOf=sec=>g.py-(sec-E.t)*E.zoom;let best=null,bd=1e9;
  for(const n of E.song.notes){if(n.l!==p.l)continue;const sy=yOf(b2s(n.b));let d=Math.abs(p.y-sy);if(n.e!=null){const ey=yOf(b2s(n.e));if(p.y<=sy&&p.y>=ey-5)d=Math.min(d,1)}if(d<=9&&d<bd){bd=d;best=n}}return best}
 /* a note may not sit on (or inside) another note of the same lane — this also stops taps landing on long notes */
 function clash(l,b,e,ignore){const hi=e!=null?e:b;return E.song.notes.some(n=>n.l===l&&!(ignore&&ignore.has(n))&&n.b<=hi+1e-4&&(n.e!=null?n.e:n.b)>=b-1e-4)}
-function addNote(l,b,e){if(b2s(b)<0)return null;if(clash(l,b,e>b?e:null))return null;pushUndo();const n=e!=null&&e>b?{b,l,e}:{b,l};E.song.notes.push(n);E.song.notes.sort((a,c)=>a.b-c.b||a.l-c.l);markDirty();return n}
+// remove the notes of this lane that the new note would overlap (placing on top of a note replaces it)
+function dropClash(l,b,e,ignore){const hi=e!=null?e:b,L=E.song.notes,keep=L.filter(n=>!(n.l===l&&!(ignore&&ignore.has(n))&&n.b<=hi+1e-4&&(n.e!=null?n.e:n.b)>=b-1e-4));const k=L.length-keep.length;if(k)E.song.notes=keep;return k}
+function addNote(l,b,e){if(b2s(b)<0)return null;pushUndo();dropClash(l,b,e>b?e:null);const n=e!=null&&e>b?{b,l,e}:{b,l};E.song.notes.push(n);E.song.notes.sort((a,c)=>a.b-c.b||a.l-c.l);markDirty();return n}
 function delNote(n,nu){const i=E.song.notes.indexOf(n);if(i<0)return;if(!nu)pushUndo();E.song.notes.splice(i,1);markDirty()}
 ec.addEventListener('pointerdown',e=>{AU.init();const p=ePos(e);try{ec.setPointerCapture(e.pointerId)}catch(_){}
  if(e.button===1||E.mode==='pan'||(p.l<0&&E.mode!=='sel')){E.drag={type:'pan',y:p.y,t:E.t};if(P.playing){P.pause();updPlayBtn()}ec.style.cursor='grabbing';return}
  if(e.button===2||E.mode==='erase'){pushUndo();E.drag={type:'erase'};const h=hitNote(p);if(h)delNote(h,true);return}
+ if(E.mode!=='erase'&&e.button===0){const tn=tailHit(p);if(tn){pushUndo();E.drag={type:'tail',n:tn,e0:tn.e};ec.style.cursor='ns-resize';return}}
  if(E.mode==='sel'){const h=hitNote(p);
   if(h){if(!E.sel.has(h)){if(!e.shiftKey)E.sel.clear();E.sel.add(h)}else if(e.shiftKey){E.sel.delete(h);return}
    pushUndo();E.drag={type:'move',b0:p.b,l0:p.l<0?h.l:p.l,orig:new Map([...E.sel].map(n=>[n,{b:n.b,e:n.e,l:n.l}]))};return}
   if(!e.shiftKey)E.sel.clear();E.drag={type:'sel',x0:p.x,y0:p.y,x1:p.x,y1:p.y,s0:p.sec,s1:p.sec};return}
- const h=hitNote(p);if(h){delNote(h);return}
  if(E.mode==='note'||E.mode==='ln')E.drag={type:'ln',l:p.l,b0:p.b,b1:p.b,tap:E.mode==='note'}});
-ec.addEventListener('pointermove',e=>{const p=ePos(e);E.hover=p;const d=E.drag;if(!d)return;if(d.type==='pan')seekEd(d.t+(p.y-d.y)/E.zoom);else if(d.type==='erase'){const h=hitNote(p);if(h)delNote(h,true)}else if(d.type==='ln')d.b1=p.b;
+ec.addEventListener('pointermove',e=>{const p=ePos(e);E.hover=p;const d=E.drag;if(!d){if(E.mode!=='pan'&&E.mode!=='erase')ec.style.cursor=tailHit(p)?'ns-resize':E.mode==='sel'?'default':'crosshair';return}
+ if(d.type==='tail'){d.n.e=r6(Math.max(d.n.b+1/E.div,p.b));return}if(d.type==='pan')seekEd(d.t+(p.y-d.y)/E.zoom);else if(d.type==='erase'){const h=hitNote(p);if(h)delNote(h,true)}else if(d.type==='ln')d.b1=p.b;
  else if(d.type==='sel'){d.x1=p.x;d.y1=p.y;d.s1=p.sec}
  else if(d.type==='move'){const db=r6(p.b-d.b0),dl=(p.l<0?d.l0:p.l)-d.l0;for(const[n,o]of d.orig){n.b=r6(o.b+db);if(o.e!=null)n.e=r6(o.e+db);n.l=o.l+dl}d.db=db;d.dl=dl}});
-const eUp=()=>{const d=E.drag;E.drag=null;if(!d)return;if(d.type==='pan')ec.style.cursor=E.mode==='pan'?'grab':E.mode==='sel'?'default':'crosshair';
- if(d.type==='ln'){const isLn=d.b1>d.b0;if(d.tap&&!isLn){if(addNote(d.l,d.b0))AU.play('hit',.4)}else if(addNote(d.l,d.b0,isLn?d.b1:null))AU.play('hit',.4);else if(isLn)toast('다른 노트와 겹쳐서 놓을 수 없습니다')}
+const eUp=()=>{const d=E.drag;E.drag=null;if(!d)return;
+ if(d.type==='tail'){ec.style.cursor=E.mode==='sel'?'default':'crosshair';if(Math.abs(d.n.e-d.e0)<1e-6){E.undo.pop();return}dropClash(d.n.l,d.n.b,d.n.e,new Set([d.n]));markDirty();AU.play('hit',.3);return}if(d.type==='pan')ec.style.cursor=E.mode==='pan'?'grab':E.mode==='sel'?'default':'crosshair';
+ if(d.type==='ln'){const isLn=d.b1>d.b0;const same=!isLn&&E.song.notes.find(n=>n.l===d.l&&n.e==null&&Math.abs(n.b-d.b0)<1e-4);
+  if(same){delNote(same)}else if(addNote(d.l,d.b0,isLn?d.b1:null))AU.play('hit',.4)}
  if(d.type==='sel'){const g=E.geo,xa=Math.min(d.x0,d.x1),xb=Math.max(d.x0,d.x1),sa=Math.min(d.s0,d.s1),sb=Math.max(d.s0,d.s1);
   for(const n of E.song.notes){const cx=g.x0+(n.l+.5)*g.lw,st=b2s(n.b),et=n.e!=null?b2s(n.e):st;if(cx>=xa&&cx<=xb&&et>=sa&&st<=sb)E.sel.add(n)}
   if(E.sel.size)toast(`${E.sel.size}개 선택 · Ctrl+C 복사 · Ctrl+V 붙여넣기 · Delete 삭제 · 끌어서 이동`)}
- if(d.type==='move'){const moved=d.db||d.dl;let bad=!moved;if(moved){for(const n of d.orig.keys())if(n.l<0||n.l>3||b2s(n.b)<0||clash(n.l,n.b,n.e,d.orig)){bad=true;break}}
-  if(bad){for(const[n,o]of d.orig){n.b=o.b;n.l=o.l;if(o.e==null)delete n.e;else n.e=o.e}E.undo.pop();if(moved)toast('다른 노트와 겹치거나 범위를 벗어나서 옮길 수 없습니다')}
-  else{E.song.notes.sort((a,c)=>a.b-c.b||a.l-c.l);markDirty()}}};
+ if(d.type==='move'){const moved=d.db||d.dl;let bad=!moved;if(moved){for(const n of d.orig.keys())if(n.l<0||n.l>3||b2s(n.b)<0){bad=true;break}}
+  if(bad){for(const[n,o]of d.orig){n.b=o.b;n.l=o.l;if(o.e==null)delete n.e;else n.e=o.e}E.undo.pop();if(moved)toast('범위를 벗어나서 옮길 수 없습니다')}
+  else{for(const n of d.orig.keys())dropClash(n.l,n.b,n.e,d.orig);E.song.notes.sort((a,c)=>a.b-c.b||a.l-c.l);markDirty()}}};
 ec.addEventListener('pointerup',eUp);ec.addEventListener('pointercancel',eUp);ec.addEventListener('pointerleave',()=>{E.hover=null});ec.addEventListener('contextmenu',e=>e.preventDefault());
 ec.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey){E.zoom=clamp(E.zoom*(e.deltaY<0?1.12:1/1.12),40,1600);const z=$('#cZoom');if(z)z.value=E.zoom;return}
- const step=BS.bms(E.song)/1000/E.div,n=Math.sign(e.deltaY)*Math.max(1,Math.round(Math.abs(e.deltaY)/90));seekEd((P.playing?E.t:b2s(snap(s2b(E.t))))-n*step)},{passive:false});
+ const step=BS.bmsAt(E.song,E.t*1000)/1000/E.div,n=Math.sign(e.deltaY)*Math.max(1,Math.round(Math.abs(e.deltaY)/90));seekEd((P.playing?E.t:b2s(snap(s2b(E.t))))-n*step)},{passive:false});
 function recDown(l){const s=E.song;AU.play('hit',.5);const sec=P.playing?E.t-SET.offset/1000:E.t;let b=s2b(sec);if(E.snapRec||!P.playing)b=snap(b);b=r6(b);
- const ex0=s.notes.find(n=>n.l===l&&Math.abs(n.b-b)<1e-4);if(ex0){if(!P.playing)delNote(ex0);return}const n=addNote(l,b);if(n&&P.playing)E.pend[l]={n,t:E.t}}
-function recUp(l){const p=E.pend[l];if(!p)return;E.pend[l]=null;if(E.t-p.t<.2)return;let eb=s2b(E.t-SET.offset/1000);if(E.snapRec)eb=snap(eb);eb=r6(eb);if(eb>p.n.b&&!clash(p.n.l,p.n.b,eb,new Set([p.n]))){p.n.e=eb;markDirty()}}
+ const ex0=s.notes.find(n=>n.l===l&&n.e==null&&Math.abs(n.b-b)<1e-4);if(ex0){if(!P.playing)delNote(ex0);return}const n=addNote(l,b);if(n&&P.playing)E.pend[l]={n,t:E.t}}
+function recUp(l){const p=E.pend[l];if(!p)return;E.pend[l]=null;if(E.t-p.t<.2)return;let eb=s2b(E.t-SET.offset/1000);if(E.snapRec)eb=snap(eb);eb=r6(eb);if(eb>p.n.b){dropClash(p.n.l,p.n.b,eb,new Set([p.n]));p.n.e=eb;markDirty()}}
 
 /* ---------- panel tabs ---------- */
 $('#tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)setTab(b.dataset.t)};
@@ -604,8 +627,17 @@ const beatHTML=s=>`<h4 style="margin-top:0">박자</h4>
  <div class="row"><label class="fld">BPM<input type="number" id="fBpm" step="0.01" min="20" max="999" value="${s.bpm}"></label><label class="fld">첫 박 위치 (ms)<input type="number" id="fOff" step="1" value="${Math.round(s.offset)}"></label></div>
  <div class="row"><button id="fOffHere">지금 위치를 첫 박으로</button><button id="fTap">탭해서 BPM 찾기</button></div>
  <p class="sub" id="fTapOut">노래를 재생하면서 '탭' 버튼을 박자에 맞춰 8번 이상 눌러 보십시오.</p>
- <p class="sub">BPM과 첫 박은 세 난이도가 함께 씁니다. 바꾸면 이미 찍은 노트도 박자 기준으로 같이 움직입니다. 타임라인의 노란 눈금이 첫 박입니다.</p>`;
+ <p class="sub">BPM이나 첫 박을 바꾸면 이미 찍은 노트도 박자 기준으로 같이 움직입니다. 타임라인의 노란 눈금이 첫 박입니다.</p>
+ <h4>BPM 변화 <span class="sub">(곡 중간에 빨라지거나 느려지는 곡)</span></h4>
+ <p class="sub">위의 BPM은 첫 박부터 쓰이고, 아래 지점부터는 새 BPM으로 바뀝니다. 위치는 첫 박부터 센 박 번호입니다(0.5 = 반 박). 재생 위치(빨간 선)를 BPM이 바뀌는 곳에 맞추고 '+ 여기서 BPM 바꾸기'를 누르면 편합니다. 타임라인에 분홍 선으로 표시됩니다.</p>
+ <div style="display:grid;gap:6px">${BS.cleanBpms(s.bpms).map((c,i)=>`<div class="row" style="gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 10px"><label class="row sub" style="gap:6px;flex:none">박 <input type="number" step="0.25" min="0.25" data-bpb="${i}" value="${c.b}" style="width:84px"></label><span class="sub" style="flex:none">마디 ${Math.floor(c.b/4)+1} · ${fmt(BS.b2ms(s,c.b)/1000)}</span><label class="row sub" style="gap:6px;flex:none">BPM <input type="number" step="0.01" min="20" max="999" data-bpv="${i}" value="${c.bpm}" style="width:90px"></label><span style="flex:1"></span><button class="ghost" data-bpx="${i}" style="min-height:32px;padding:2px 10px">삭제</button></div>`).join('')||'<span class="sub">없음 — 곡 전체가 한 BPM입니다</span>'}</div>
+ <div class="row"><button id="bpAdd">+ 여기서 BPM 바꾸기</button></div>`;
 function bindBeat(s){bindIn('#fBpm',v=>{if(+v>=20)s.bpm=+v});bindIn('#fOff',v=>s.offset=+v||0);
+ const bpSave=()=>{s.bpms=BS.cleanBpms(s.bpms);markDirty();setTab(E.tab)};
+ const bA=$('#bpAdd');if(bA)bA.onclick=()=>{const b=r6(snap(s2b(E.t)));if(b<=0){toast('첫 박 뒤로 재생 위치를 옮긴 다음 눌러 주십시오');return}const L=BS.cleanBpms(s.bpms);if(L.some(x=>Math.abs(x.b-b)<1e-6)){toast('이 위치에는 이미 BPM 변화가 있습니다');return}L.push({b,bpm:BS.bpmAt(s,b)});s.bpms=L;bpSave();toast(`박 ${b}부터 BPM을 바꿉니다 · 숫자를 고쳐 주십시오`)};
+ document.querySelectorAll('[data-bpb]').forEach(el=>el.onchange=()=>{const L=BS.cleanBpms(s.bpms);L[+el.dataset.bpb].b=Math.max(.25,+el.value||.25);s.bpms=L;bpSave()});
+ document.querySelectorAll('[data-bpv]').forEach(el=>el.onchange=()=>{const L=BS.cleanBpms(s.bpms);L[+el.dataset.bpv].bpm=Math.min(999,Math.max(20,+el.value||120));s.bpms=L;bpSave()});
+ document.querySelectorAll('[data-bpx]').forEach(el=>el.onclick=()=>{const L=BS.cleanBpms(s.bpms);L.splice(+el.dataset.bpx,1);s.bpms=L;bpSave()});
   $('#fOffHere').onclick=()=>{s.offset=Math.round(E.t*1000);$('#fOff').value=s.offset;markDirty();toast('첫 박을 '+fmt(E.t)+'로 맞췄습니다')};
   $('#fTap').onclick=()=>{AU.init();AU.play('tick',.5);const n=performance.now();if(E.taps.length&&n-E.taps[E.taps.length-1]>2000)E.taps=[];E.taps.push(n);if(E.taps.length>16)E.taps.shift();
    if(E.taps.length>=4){const iv=(E.taps[E.taps.length-1]-E.taps[0])/(E.taps.length-1),bpm=Math.round(60000/iv*10)/10;$('#fTapOut').innerHTML=`측정값 <b>${bpm}</b> BPM (${E.taps.length}번 탭) · <button id="fTapUse" style="min-height:32px;padding:2px 10px">적용</button>`;$('#fTapUse').onclick=()=>{s.bpm=Math.round(bpm);$('#fBpm').value=s.bpm;markDirty()}}else $('#fTapOut').textContent=`${E.taps.length}번… 계속 눌러 주십시오`}}
@@ -627,8 +659,8 @@ function setTab(t){E.tab=t;$$('#tabs button').forEach(b=>b.classList.toggle('on'
  <div class="row"><label class="fld">미리듣기 시작 (초)<input type="number" id="fPrev" min="0" step="0.1" value="${s.previewStart}"></label><button id="fPrevHere" style="align-self:end">지금 위치로</button></div>
  <span class="sub" style="margin-top:-6px">곡 선택 화면에서 이 지점부터 20초를 반복 재생합니다.</span>
  <h4>업적</h4>
- <label class="fld">업적 이름 <span class="sub">가장 높은 난이도를 풀 콤보로 클리어하면 달성합니다</span><input type="text" id="fAchN" value="${esc(s.achName||'')}" placeholder="${esc((s.title||'곡')+' 정복')}"></label>
- <label class="fld">업적 설명<input type="text" id="fAchD" value="${esc(s.achDesc||'')}" placeholder="비워 두면 '(곡 제목)을(를) (최고 난이도) 난이도에서 풀 콤보로 클리어했습니다'"></label>
+ <label class="fld">업적 이름 <span class="sub">이 곡을 풀 콤보로 클리어하면 달성합니다</span><input type="text" id="fAchN" value="${esc(s.achName||'')}" placeholder="${esc((s.title||'곡')+' 정복')}"></label>
+ <label class="fld">업적 설명<input type="text" id="fAchD" value="${esc(s.achDesc||'')}" placeholder="비워 두면 '(곡 제목)을(를) 풀 콤보로 클리어했습니다'"></label>
  <label class="chk"><input type="checkbox" id="fAchOff" ${s.achOff?'checked':''}> 이 곡은 업적 만들지 않기</label>
  <h4>이미지</h4>
  ${imgPick('cover','커버 (재킷)','곡 선택·로딩·결과 화면에 나옵니다. 정사각형 추천')}
@@ -655,22 +687,22 @@ function setTab(t){E.tab=t;$$('#tabs button').forEach(b=>b.classList.toggle('on'
 }
  else if(t==='chart'){const di=BS.diffInfo(E.diff);tb.innerHTML=`
  ${beatHTML(s)}
- <div><span class="dpill" style="--dc:${di.c};--dt:${di.t}">${di.n} <b>${s.charts[E.diff].level}</b></span> <span class="sub">편집 중 · 위쪽에서 난이도와 레벨을 바꿉니다</span></div>
+ <div>${BS.lvHTML(s.charts[E.diff].level)} <span class="sub">· 레벨(1~15)은 위쪽 Lv 칸에서 바꿉니다</span></div>
  <div class="stat" id="cStat"></div>
  <button id="cAuto" class="pri">자동 채보 만들기 (영상/음악 분석)</button>
- <p class="sub" style="margin-top:-6px">곡을 분석해서 BPM·첫 박과 EASY/NORMAL/HARD 노트를 찍어 줍니다. 만든 뒤에 여기서 듣고 고치면 됩니다.</p>
+ <p class="sub" style="margin-top:-6px">곡을 분석해서 BPM·첫 박과 노트를 찍어 줍니다. 만든 뒤에 여기서 듣고 고치면 됩니다.</p>
  <label class="fld">타임라인 확대<input type="range" id="cZoom" min="40" max="1600" value="${E.zoom}"></label>
  <label class="chk"><input type="checkbox" id="cAssist" ${E.assist?'checked':''}> 재생 중 노트 타격음</label>
  <label class="chk"><input type="checkbox" id="cMetro" ${E.metro?'checked':''}> 메트로놈</label>
  <label class="chk"><input type="checkbox" id="cSnapRec" ${E.snapRec?'checked':''}> 녹음할 때 스냅 박자에 맞추기</label>
  <h4>편집 도구</h4>
- <div class="row"><select id="cFrom" style="flex:1">${BS.DIFFS.filter(d=>d.k!==E.diff).map(d=>`<option value="${d.k}">${d.n}에서 (${s.charts[d.k].notes.length}노트)</option>`).join('')}</select><button id="cCopy">복사해 오기</button></div>
  <div class="row"><button id="cMirror">좌우 반전</button><button id="cShiftU">전체 +1/${E.div}박</button><button id="cShiftD">전체 −1/${E.div}박</button></div>
- <button id="cClear" class="ghost danger">이 난이도 노트 전체 지우기</button>
+ <button id="cClear" class="ghost danger">노트 전체 지우기</button>
  <h4>사용법</h4>
  <ul class="help">
-  <li><b>노트</b> 모드: 빈칸 클릭 = 추가, <b>위로 끌면 롱노트</b>, 노트 클릭 = 삭제</li>
+  <li><b>노트</b> 모드: 클릭 = 추가, <b>위로 끌면 롱노트</b> · 이미 있는 노트 위에 놓으면 그 노트를 지우고 바꿈 · 같은 자리의 일반 노트를 다시 클릭하면 삭제</li>
   <li><b>롱노트</b> 모드: 시작 지점에서 위로 끌어올리기</li>
+  <li><b>롱노트 길이 조절</b>: 롱노트 꼬리(위쪽 끝)를 잡고 위아래로 끌기 — 노트·롱노트·선택 모드 어디서나</li>
   <li><b>선택</b> 모드: 끌어서 여러 개 선택(Shift = 추가), 선택한 노트를 끌어서 이동 · <b>Ctrl+C / X / V</b> 복사·잘라내기·붙여넣기(빨간 선 위치) · <b>Delete</b> 삭제 · <b>Ctrl+A</b> 전체 선택</li>
   <li><b>우클릭</b> 또는 <b>지우개</b>: 노트 지우기 (드래그 가능)</li>
   <li><b>휠</b> = 스냅 단위 이동, <b>Ctrl+휠</b> = 확대/축소</li>
@@ -683,10 +715,9 @@ function setTab(t){E.tab=t;$$('#tabs button').forEach(b=>b.classList.toggle('on'
  </ul>`;bindBeat(s);updStats();
   $('#cAuto').onclick=openAuto;
   $('#cZoom').oninput=e=>E.zoom=+e.target.value;$('#cAssist').onchange=e=>E.assist=e.target.checked;$('#cMetro').onchange=e=>E.metro=e.target.checked;$('#cSnapRec').onchange=e=>E.snapRec=e.target.checked;
-  $('#cCopy').onclick=async()=>{const f=$('#cFrom').value,src=s.charts[f].notes;if(!src.length){toast('그 난이도는 비어 있습니다');return}if(s.notes.length&&!await BS.confirm(`지금 ${di.n} 노트를 ${BS.diffInfo(f).n} 노트로 바꾸시겠습니까? (Ctrl+Z로 되돌릴 수 있습니다)`,'바꾸기'))return;pushUndo();s.notes=JSON.parse(JSON.stringify(src));markDirty();drawDiff()};
   $('#cMirror').onclick=()=>{pushUndo();s.notes.forEach(n=>n.l=3-n.l);markDirty()};
   const sh=d=>{pushUndo();s.notes.forEach(n=>{n.b=r6(n.b+d);if(n.e!=null)n.e=r6(n.e+d)});markDirty()};$('#cShiftU').onclick=()=>sh(1/E.div);$('#cShiftD').onclick=()=>sh(-1/E.div);
-  $('#cClear').onclick=async()=>{if(await BS.confirm(`${di.n} 노트를 전부 지우시겠습니까? (Ctrl+Z로 되돌릴 수 있습니다)`,'지우기')){pushUndo();s.notes=[];markDirty()}}}
+  $('#cClear').onclick=async()=>{if(await BS.confirm(`노트를 전부 지우시겠습니까? (Ctrl+Z로 되돌릴 수 있습니다)`,'지우기')){pushUndo();s.notes=[];markDirty()}}}
  else renderChars()}
 function updStats(){const el=$('#cStat');if(!el)return;const ln=E.song.notes.filter(n=>n.e!=null).length;el.innerHTML=`<span><b>${E.song.notes.length-ln}</b>노트</span><span><b>${ln}</b>롱노트</span><span><b>${E.song.notes.length+ln}</b>판정</span>`}
 
@@ -720,20 +751,20 @@ function buildPrev(){const ps=$('#prevStage')||$('#prevPlat .stage');if(ps){ps.i
 
 /* ---------- auto chart ---------- */
 function openAuto(){const s=E.song;if(!s.media){toast('먼저 곡 정보 탭에서 영상/음악 파일을 넣어 주십시오');setTab('song');return}
- const has=BS.DIFFS.filter(d=>(d.k===E.diff?E.song.notes:s.charts[d.k].notes).length);
  BS.modal(`<h3>자동 채보 만들기</h3><p class="sub">'${esc(s.mediaName||'미디어')}'를 분석합니다. 곡 길이에 따라 몇 초~수십 초 걸립니다.</p>
- <label class="chk"><input type="checkbox" id="aBpm" checked> BPM과 첫 박 위치도 자동으로 찾기 <span class="sub">(끄면 지금 값 BPM ${s.bpm} · 첫 박 ${Math.round(s.offset)}ms 사용)</span></label>
- <div class="fld">만들 난이도<div class="row">${BS.DIFFS.map(d=>`<label class="chk"><input type="checkbox" data-ad="${d.k}" checked> <span class="dpill" style="--dc:${d.c};--dt:${d.t}">${d.n}</span></label>`).join('')}</div></div>
- ${has.length?`<p class="sub" style="color:var(--or)">체크한 난이도의 기존 노트(${has.map(d=>d.n).join(', ')})는 새 채보로 바뀝니다.</p>`:''}
+ <label class="chk"><input type="checkbox" id="aBpm" ${(s.bpms||[]).length?'':'checked'}> BPM과 첫 박 위치도 자동으로 찾기 <span class="sub">(끄면 지금 값 BPM ${s.bpm}${(s.bpms||[]).length?' + BPM 변화 '+s.bpms.length+'개':''} · 첫 박 ${Math.round(s.offset)}ms 사용)</span></label>
+ ${(s.bpms||[]).length?'<p class="sub" style="color:var(--or)">이 곡에는 BPM 변화가 있습니다. 자동 찾기는 곡 전체를 한 BPM으로만 찾기 때문에, 켜면 BPM 변화가 지워집니다. 끈 채로 만들면 지금 넣어 둔 BPM·BPM 변화에 맞춰 노트를 찍습니다.</p>':'<p class="sub">BPM이 중간에 바뀌는 곡은 먼저 채보 탭의 \'BPM 변화\'에 바뀌는 지점을 넣고, 이 체크를 끈 채로 만드십시오.</p>'}
+ <div class="fld">노트 밀도<div class="row">${[['easy','적게'],['normal','보통'],['hard','많이']].map(([k,lb])=>`<label class="chk"><input type="radio" name="aDen" value="${k}" ${k==='hard'?'checked':''}> ${lb}</label>`).join('')}</div></div>
+ ${E.song.notes.length?`<p class="sub" style="color:var(--or)">지금 있는 노트(${E.song.notes.length}개)는 새 채보로 바뀝니다. Ctrl+Z로 되돌릴 수 있습니다.</p>`:''}
  <div class="prog2"><i id="aProg"></i></div><p class="sub" id="aMsg">준비됐습니다.</p>
  <div class="mbtns"><button class="ghost" id="aNo">닫기</button><button class="pri" id="aGo">분석 시작</button></div>`);
  $('#aNo').onclick=BS.closeModal;
- $('#aGo').onclick=async()=>{const diffs=$$('[data-ad]').filter(c=>c.checked).map(c=>c.dataset.ad);if(!diffs.length){toast('난이도를 하나 이상 골라 주십시오');return}const auto=$('#aBpm').checked;$('#aGo').disabled=true;P.pause();updPlayBtn();
-  try{const r=await window.AutoChart(s.media,{diffs,bpm:auto?null:s.bpm,offset:auto?null:s.offset,progress:(p,m)=>{const b=$('#aProg');if(b){b.style.width=p*100+'%';$('#aMsg').textContent=m}}});
+ $('#aGo').onclick=async()=>{const den=(document.querySelector('[name=aDen]:checked')||{}).value||'hard',diffs=[den];const auto=$('#aBpm').checked;$('#aGo').disabled=true;P.pause();updPlayBtn();
+  try{const r=await window.AutoChart(s.media,{diffs,bpm:auto?null:s.bpm,offset:auto?null:s.offset,bpms:auto?null:BS.cleanBpms(s.bpms),progress:(p,m)=>{const b=$('#aProg');if(b){b.style.width=p*100+'%';$('#aMsg').textContent=m}}});
    E.song.charts[E.diff].notes=E.song.notes;pushUndo();
-   if(auto){s.bpm=r.bpm;s.offset=r.offset}
-   for(const k of diffs)s.charts[k]=r.charts[k];E.song.notes=s.charts[E.diff].notes;markDirty();drawDiff();if(E.tab==='chart')setTab('chart');
-   $('#aMsg').innerHTML=`완성! BPM <b>${r.bpm}</b> · 첫 박 <b>${(r.offset/1000).toFixed(3)}초</b> · ${diffs.map(k=>`${BS.diffInfo(k).n} ${r.charts[k].level} (${r.charts[k].notes.length}노트)`).join(' · ')}<br>재생하면서 박자 선이 노래와 맞는지 먼저 확인하고, 어긋나면 곡 정보 탭에서 BPM·첫 박을 고친 뒤 다시 만들어 보십시오. 아직 저장 전입니다.`;
+   if(auto){s.bpm=r.bpm;s.offset=r.offset;s.bpms=[]}
+   {const c=r.charts[den];s.charts.hard={level:clamp(Math.round(c.level)||5,1,BS.LV_MAX),notes:c.notes}}E.song.notes=s.charts.hard.notes;markDirty();drawDiff();if(E.tab==='chart')setTab('chart');
+   $('#aMsg').innerHTML=`완성! BPM <b>${r.bpm}</b> · 첫 박 <b>${(r.offset/1000).toFixed(3)}초</b> · Lv.${s.charts.hard.level} (${s.charts.hard.notes.length}노트)<br>재생하면서 박자 선이 노래와 맞는지 먼저 확인하고, 어긋나면 곡 정보 탭에서 BPM·첫 박을 고친 뒤 다시 만들어 보십시오. 아직 저장 전입니다.`;
    $('#aGo').textContent='다시 분석';$('#aGo').disabled=false;$('#aNo').textContent='확인'}
   catch(e){console.error(e);$('#aMsg').textContent='이 파일의 소리를 읽지 못했습니다. mp4(AAC), mp3, ogg, wav 파일로 다시 시도해 보십시오.';$('#aGo').disabled=false}}}
 
@@ -750,15 +781,15 @@ addEventListener('keydown',e=>{if(BS.G.active||BS.modalOpen()||cur!=='editor')re
   const b0=Math.min(...L.map(n=>n.b));E.clip=L.map(n=>({db:r6(n.b-b0),l:n.l,de:n.e!=null?r6(n.e-b0):null}));
   if(e.code==='KeyX'){pushUndo();E.song.notes=E.song.notes.filter(n=>!E.sel.has(n));E.sel.clear();markDirty();toast(`${L.length}개 잘라냄`)}else toast(`${L.length}개 복사 · 붙여넣을 위치를 빨간 선에 맞추고 Ctrl+V`);return}
  if(mod&&e.code==='KeyV'){if(!E.clip||!E.clip.length){toast('복사한 노트가 없습니다');return}e.preventDefault();const at=r6(snap(s2b(E.t)));if(b2s(at)<0){toast('첫 박 이전에는 붙여넣을 수 없습니다');return}
-  pushUndo();const added=[];let skip=0;for(const c of E.clip){const b=r6(at+c.db),en=c.de!=null?r6(at+c.de):null;if(clash(c.l,b,en)){skip++;continue}const n=en!=null?{b,l:c.l,e:en}:{b,l:c.l};E.song.notes.push(n);added.push(n)}
-  if(!added.length){E.undo.pop();toast('붙여넣을 자리에 이미 노트가 있습니다');return}E.song.notes.sort((a,c)=>a.b-c.b||a.l-c.l);setMode('sel');E.sel.clear();added.forEach(n=>E.sel.add(n));markDirty();toast(`${added.length}개 붙여넣음${skip?` (겹치는 ${skip}개 제외)`:''}`);return}
+  pushUndo();const added=[];let skip=0;for(const c of E.clip){const b=r6(at+c.db),en=c.de!=null?r6(at+c.de):null;skip+=dropClash(c.l,b,en,new Set(added));const n=en!=null?{b,l:c.l,e:en}:{b,l:c.l};E.song.notes.push(n);added.push(n)}
+  E.song.notes.sort((a,c)=>a.b-c.b||a.l-c.l);setMode('sel');E.sel.clear();added.forEach(n=>E.sel.add(n));markDirty();toast(`${added.length}개 붙여넣음${skip?` (겹친 노트 ${skip}개는 지우고 바꿈)`:''}`);return}
  if(mod)return;
  if((e.code==='Delete'||e.code==='Backspace')&&E.sel.size){e.preventDefault();pushUndo();const k=E.sel.size;E.song.notes=E.song.notes.filter(n=>!E.sel.has(n));E.sel.clear();markDirty();toast(`${k}개 삭제`);return}
  if(e.code==='Escape'&&E.sel.size){E.sel.clear();return}
 
  const l=SET.keys.indexOf(e.code);if(l>=0){e.preventDefault();if(!e.repeat){if(P.playing&&!E.rec){AU.play('hit',.4);const ps=$('#prevStage');if(ps)Stage.hop(ps,1,l);return}recDown(l)}return}
  if(e.code==='Space'){e.preventDefault();togglePlay();return}
- const step=BS.bms(E.song)/1000/E.div;
+ const step=BS.bmsAt(E.song,E.t*1000)/1000/E.div;
  if(e.code==='ArrowUp'){e.preventDefault();seekEd(b2s(snap(s2b(E.t)))+step);return}
  if(e.code==='ArrowDown'){e.preventDefault();seekEd(b2s(snap(s2b(E.t)))-step);return}
  if(e.code==='Home'){seekEd(0);return}
